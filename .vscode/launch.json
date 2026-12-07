@@ -1,0 +1,1984 @@
+const firebaseConfig = {
+    "configurations": {
+        "version": "0.2.0",
+        "configurations": [],
+        "compounds": []
+    }
+]
+    apiKey: "AIzaSyCuQNnAsQe3Epcwiy08yHPKvc4ufvXM5kA",
+    authDomain: "aksara-95c10.firebaseapp.com",
+    projectId: "aksara-95c10",
+    storageBucket: "aksara-95c10.firebasestorage.app",
+    messagingSenderId: "594843441511",
+    appId: "1:594843441511:web:fd75fc379ac09aa163b7c2",
+    measurementId: "G-JPCVRCM8P1"
+};
+
+const USE_FIREBASE = firebaseConfig.apiKey && firebaseConfig.apiKey.length > 5;
+let auth, db, fbAuthMod, fbStoreMod;
+
+const avatarOptions = [
+"photo 1.png",
+"photo 2.png",
+"photo 3.png",
+"photo 4.png",
+"photo 5.png",
+"photo 6.png",
+"photo 7.png"
+];
+
+const appState = {
+    currentUser: null,
+    users: JSON.parse(localStorage.getItem('aksara_data_users_v27') || '[]'),
+    works: JSON.parse(localStorage.getItem('aksara_data_works_v27') || '[]'),
+    shares: JSON.parse(localStorage.getItem('aksara_data_shares_v27') || '[]'),
+    bookmarks: JSON.parse(localStorage.getItem('aksara_data_bookmarks_v27') || '[]'),
+    libraryBooks: JSON.parse(localStorage.getItem('aksara_data_library_v27') || '[]'),
+    activePromo: null,
+    activeStoryId: null, 
+    initialWordCount: 0, 
+    editBookId: null,
+    activeCommentContext: { type: null, id: null
+},
+
+    async initFirebase() {
+        if (USE_FIREBASE) {
+            try {
+                const appModule = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+                const authModule = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+                const fsModule = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+                
+                const app = appModule.initializeApp(firebaseConfig);
+                auth = authModule.getAuth(app); 
+                db = fsModule.getFirestore(app);
+                fbAuthMod = authModule; 
+                fbStoreMod = fsModule;
+                
+                this.loadLibraryFromFirebase(); 
+                this.loadWorksFromFirebase(); 
+                this.loadUsersFromFirebase();
+                this.loadSharesFromFirebase(); 
+
+                if (db && fbStoreMod) {
+                    const q = fbStoreMod.query(fbStoreMod.collection(db,
+                "announcements"), fbStoreMod.where("isActive",
+                "==", true));
+                    fbStoreMod.onSnapshot(q, (snapshot) => {
+                        if (!snapshot.empty) {
+                            const adData = snapshot.docs[
+                            0
+                        ].data();
+                            this.activePromo = adData;
+                            ui.showPromoModal(adData);
+                    } else {
+                            this.activePromo = null;
+                            ui.closePromo();
+                    }
+                });
+            }
+        } catch (error) { 
+                console.error("Firebase Error:", error);
+        }
+    }
+},
+
+    async init() {
+        if(this.users.length === 0) {
+            const oldU = localStorage.getItem('aksara_data_users_v26');
+            if(oldU) { 
+                this.users = JSON.parse(oldU); 
+                this.works = JSON.parse(localStorage.getItem('aksara_data_works_v26')||'[]'); 
+                this.shares = JSON.parse(localStorage.getItem('aksara_data_shares_v26')||'[]'); 
+                this.libraryBooks = JSON.parse(localStorage.getItem('aksara_data_library_v26')||'[]');
+        }
+    }
+
+        const session = localStorage.getItem('aksara_session_v27') || localStorage.getItem('aksara_session_v26');
+        if(session) { 
+            this.currentUser = JSON.parse(session); 
+            localStorage.setItem('aksara_session_v27', JSON.stringify(this.currentUser));
+    }
+
+        if(this.libraryBooks.length === 0) {
+            this.libraryBooks.push({ 
+                id: 1, 
+                title: 'Panduan PUEBI', 
+                desc: 'Standar penulisan baku EYD', 
+                cover: 'https: //placehold.co/300x450/4f46e5/white?text=PUEBI', 
+                link: 'https: //drive.google.com/file/d/14z2OALQzS7f9K7R5-GZzQn5M9nF4m0Gz/preview' 
+        });
+            this.saveData();
+    }
+
+        this.initFirebase();
+        ui.setupAvatarGrid(); 
+        ui.updateNavAuth(); 
+        ui.navigate('beranda'); 
+        ui.renderTentangDev();
+        ui.observeElements();
+
+        // Listener untuk keluar dari fullscreen dengan tombol ESC
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && window.ui.isWriterMode) {
+                window.ui.toggleWriterMode();
+        }
+    });
+},
+
+    async loadLibraryFromFirebase() { 
+        if(!USE_FIREBASE || !db || !fbStoreMod) { 
+            ui.renderLibrary(); return;
+    } 
+        try { 
+            const q = await fbStoreMod.getDocs(fbStoreMod.collection(db,
+        "books")); 
+            const s = []; 
+            q.forEach((doc) => s.push({ id: doc.id, ...doc.data()
+        })); 
+            if(s.length > 0) this.libraryBooks = s; 
+            ui.renderLibrary();
+    } catch (e) { 
+            ui.renderLibrary();
+    }
+},
+    
+    async loadWorksFromFirebase() { 
+        if(!USE_FIREBASE || !db) return; 
+        try { 
+            const q = await fbStoreMod.getDocs(fbStoreMod.collection(db,
+        "works")); 
+            const s = []; 
+            q.forEach((doc) => s.push(doc.data())); 
+            if(s.length > 0) { 
+                this.works = s; 
+                ui.renderWorks();
+        }
+    } catch (e) {}
+},
+
+    async loadUsersFromFirebase() { 
+        if(!USE_FIREBASE || !db) return; 
+        try { 
+            const q = await fbStoreMod.getDocs(fbStoreMod.collection(db,
+        "users")); 
+            const s = []; 
+            q.forEach((doc) => s.push({uid: doc.id, ...doc.data()
+        })); 
+            if(s.length > 0) { 
+                this.users = s; 
+                ui.renderTentangDev();
+        }
+    } catch (e) {}
+},
+    
+    async loadSharesFromFirebase() {
+        if(!USE_FIREBASE || !db || !fbStoreMod) return; 
+        try { 
+            const q = await fbStoreMod.getDocs(fbStoreMod.collection(db,
+        "shares")); 
+            const s = []; 
+            q.forEach((doc) => s.push({ id: Number(doc.id) || doc.id, ...doc.data()
+        })); 
+            if(s.length > 0) { 
+                this.shares = s; 
+                ui.renderShares(); 
+                ui.renderWorks();
+        }
+    } catch (e) {}
+},
+
+    async saveBook() {
+        const title = document.getElementById('lib-book-title').value.trim(); 
+        const desc = document.getElementById('lib-book-desc').value.trim(); 
+        let rawLink = document.getElementById('lib-book-link').value.trim();
+        let coverLink = document.getElementById('lib-book-cover').value.trim();
+        
+        if(!title || !rawLink) return ui.showToast('Judul dan Link Google Drive wajib!'); 
+        let finalLink = rawLink.includes('/view') ? rawLink.split('/view')[
+        0
+    ] + '/preview' : rawLink;
+        
+        if (coverLink && coverLink.includes('drive.google.com/file/d/')) {
+            const idMatch = coverLink.match(/\/d\/(.+?)\ //);
+            if(idMatch) coverLink = `https: //drive.google.com/thumbnail?id=${idMatch[1]}&sz=w400`;
+    }
+        if(!coverLink) coverLink = `https: //placehold.co/300x450/64748b/white?text=${title.charAt(0)}`;
+
+        if(this.editBookId) {
+            const idx = this.libraryBooks.findIndex(b => String(b.id) === String(this.editBookId));
+            if(idx > -1) {
+                this.libraryBooks[idx
+            ].title = title; 
+                this.libraryBooks[idx
+            ].desc = desc; 
+                this.libraryBooks[idx
+            ].link = finalLink; 
+                this.libraryBooks[idx
+            ].cover = coverLink;
+                if (USE_FIREBASE && db) { 
+                    try { 
+                        await fbStoreMod.updateDoc(fbStoreMod.doc(db,
+                    "books", this.editBookId.toString()),
+                    {
+                            title, desc, link: finalLink, cover: coverLink
+                    });
+                } catch(e){}
+            }
+                ui.showToast('Buku diperbarui!');
+        }
+    } else {
+            const newBook = { title, desc, cover: coverLink, link: finalLink, createdAt: Date.now()
+        };
+            if (USE_FIREBASE && db) { 
+                try { 
+                    await fbStoreMod.addDoc(fbStoreMod.collection(db,
+                "books"), newBook);
+            } catch(e){}
+        }
+            newBook.id = Date.now(); 
+            this.libraryBooks.unshift(newBook); 
+            ui.showToast('Buku ditambahkan!');
+    }
+        
+        this.saveData(); 
+        document.getElementById('add-book-modal').classList.add('hidden'); 
+        ui.renderLibrary();
+},
+
+    requireAuth(cb) { 
+        if(this.currentUser) cb(); 
+        else { 
+            ui.showToast('Silakan masuk terlebih dahulu.'); 
+            ui.openAuth('login');
+    }
+},
+
+    async handleAuth() {
+        const isReg = !document.getElementById('register-name-group').classList.contains('hidden');
+        const user = document.getElementById('auth-user').value.trim().toLowerCase(); 
+        const pass = document.getElementById('auth-pass').value.trim();
+        if(!user || !pass) return ui.showToast('Kolom wajib diisi!');
+
+        try {
+            if(isReg) {
+                const name = document.getElementById('auth-name').value.trim(); 
+                const passConf = document.getElementById('auth-pass-confirm').value.trim();
+                
+                if(!name) return ui.showToast('Nama wajib!'); 
+                if(pass !== passConf) return ui.showToast('Password tidak cocok!');
+                if(user.includes(' ')) return ui.showToast('Username tidak boleh pakai spasi!');
+
+                const defAv = avatarOptions[
+                0
+            ];
+                const defaultRole = (user === 'arya12' || user === 'admin' || user === 'dev') ? 'dev' : 'member';
+                const defaultJabatan = 'Anggota';
+
+                if (USE_FIREBASE && auth) {
+                    const cr = await fbAuthMod.createUserWithEmailAndPassword(auth, user + "@aksara.local", pass);
+                    await fbAuthMod.updateProfile(cr.user,
+                { displayName: name
+                });
+                    await fbStoreMod.setDoc(fbStoreMod.doc(db,
+                "users", cr.user.uid),
+                { 
+                        name, username: user, role: defaultRole, jabatan: defaultJabatan, bio: '', avatar: defAv
+                });
+                    this.currentUser = { uid: cr.user.uid, name, username: user, role: defaultRole, jabatan: defaultJabatan, bio: '', avatar: defAv
+                };
+            } else {
+                    if(this.users.find(u => u.username === user)) return ui.showToast('Username terpakai.');
+                    const newUser = { name, username: user, password: pass, role: defaultRole, jabatan: defaultJabatan, bio: '', avatar: defAv
+                };
+                    this.users.push(newUser); 
+                    this.currentUser = newUser;
+            }
+                ui.showToast('Registrasi berhasil!');
+        } else {
+                if (USE_FIREBASE && auth) {
+                    const cr = await fbAuthMod.signInWithEmailAndPassword(auth, user + "@aksara.local", pass);
+                    const doc = await fbStoreMod.getDoc(fbStoreMod.doc(db,
+                "users", cr.user.uid));
+                    this.currentUser = { uid: cr.user.uid, ...doc.data()
+                };
+            } else {
+                    const fU = this.users.find(u => u.username === user && u.password === pass);
+                    if(!fU) return ui.showToast('Info login salah.');
+                    this.currentUser = fU;
+            }
+                if(!this.currentUser.avatar) this.currentUser.avatar = avatarOptions[
+                0
+            ];
+                if(!this.currentUser.jabatan) this.currentUser.jabatan = 'Anggota';
+                ui.showToast(`Selamat datang, ${this.currentUser.name
+            }!`);
+        }
+            
+            sessionStorage.removeItem('aksara_promo_seen_id');
+
+            document.getElementById('auth-user').value = ''; 
+            document.getElementById('auth-pass').value = ''; 
+            document.getElementById('auth-name').value = ''; 
+            document.getElementById('auth-pass-confirm').value = '';
+            
+            localStorage.setItem('aksara_session_v27', JSON.stringify(this.currentUser));
+            if(!USE_FIREBASE) this.saveData(); 
+            
+            ui.closeAuth(); 
+            ui.updateNavAuth(); 
+            ui.renderAll(); 
+            ui.renderTentangDev();
+
+            if(this.activePromo) ui.showPromoModal(this.activePromo);
+    } catch (err) { 
+            ui.showToast('Gagal: Periksa kembali data login.');
+    }
+},
+
+    logout() { 
+        this.currentUser = null; 
+        localStorage.removeItem('aksara_session_v27'); 
+        sessionStorage.removeItem('aksara_promo_seen_id');
+        ui.showToast('Sesi diakhiri.'); 
+        ui.updateNavAuth(); 
+        ui.renderLibrary(); 
+        ui.navigate('beranda');
+},
+
+    saveProfileSettings() {
+        if(!this.currentUser) return;
+        this.currentUser.name = document.getElementById('setting-name-input').value.trim() || this.currentUser.name;
+        
+        if(this.currentUser.role === 'dev' || this.currentUser.jabatan === 'Pembimbing') {
+            this.currentUser.jabatan = document.getElementById('setting-jabatan-input').value;
+    }
+        
+        this.currentUser.bio = document.getElementById('setting-bio-input').value.trim();
+        this.currentUser.avatar = ui.selectedAvatar || this.currentUser.avatar;
+        
+        this.currentUser.useGrayscale = window.ui.tempUseGrayscale || false;
+        
+        if (USE_FIREBASE && this.currentUser.uid) { 
+            fbStoreMod.updateDoc(fbStoreMod.doc(db,
+        "users", this.currentUser.uid),
+        { 
+                name: this.currentUser.name, 
+                jabatan: this.currentUser.jabatan, 
+                bio: this.currentUser.bio, 
+                avatar: this.currentUser.avatar,
+                useGrayscale: this.currentUser.useGrayscale
+        });
+    } 
+        
+        const idx = this.users.findIndex(u => u.username === this.currentUser.username); 
+        if(idx > -1) this.users[idx
+    ] = this.currentUser; 
+        else this.users.push(this.currentUser);
+        
+        localStorage.setItem('aksara_session_v27', JSON.stringify(this.currentUser));
+        this.saveData(); 
+        ui.showToast('Profil diperbarui!'); 
+        ui.updateNavAuth(); 
+        ui.loadSettingsData(); 
+        ui.renderAll(); 
+        ui.renderTentangDev();
+},
+
+    async postShare() {
+        const input = document.getElementById('share-input'); 
+        const tVal = input.value.trim(); 
+        const iVal = ui.currentShareImageBase64;
+        if(!tVal && !iVal) return;
+        
+        const newShare = { 
+            id: Date.now(), 
+            author: this.currentUser.name, 
+            authorUser: this.currentUser.username, 
+            avatar: this.currentUser.avatar, 
+            text: tVal, 
+            image: iVal, 
+            time: 'Baru saja', 
+            likedBy: [], 
+            comments: []
+    };
+        
+        this.shares.unshift(newShare);
+        input.value = ''; 
+        ui.removeShareImage(); 
+        this.saveData(); 
+        ui.renderShares(); 
+        ui.showToast('Terkirim!');
+        
+        if (USE_FIREBASE && db && fbStoreMod) { 
+            try { 
+                await fbStoreMod.setDoc(fbStoreMod.doc(db,
+            "shares", newShare.id.toString()), newShare);
+        } catch(e){}
+    }
+},
+    
+    toggleBookmark(id) {
+        const idx = this.bookmarks.indexOf(id); 
+        if(idx > -1) this.bookmarks.splice(idx,
+    1); 
+        else this.bookmarks.push(id);
+        
+        this.saveData(); 
+        ui.renderWorks(); 
+        ui.renderBookmarks(); 
+        ui.showToast(idx > -1 ? 'Dihapus dari simpanan' : 'Tersimpan!');
+},
+    
+    async toggleLike(type, id) {
+        const arr = type === 'share' ? this.shares : this.works; 
+        const item = arr.find(i => i.id === id);
+        if(item) {
+            item.likedBy = item.likedBy || [];
+            const idx = item.likedBy.indexOf(this.currentUser.username);
+            if(idx > -1) item.likedBy.splice(idx,
+        1); 
+            else item.likedBy.push(this.currentUser.username);
+    }
+        this.saveData(); 
+        type === 'share' ? ui.renderShares() : ui.renderWorks();
+        
+        if (USE_FIREBASE && db && fbStoreMod) {
+            const collName = type === 'share' ? "shares": "works";
+            try { 
+                await fbStoreMod.updateDoc(fbStoreMod.doc(db, collName, item.id.toString()),
+            { likedBy: item.likedBy
+            });
+        } catch(e){}
+    }
+},
+    
+    async saveWork(data) {
+        const idx = this.works.findIndex(w => w.id === data.id); 
+        if(idx > -1) this.works[idx
+    ] = data; 
+        else this.works.push(data);
+        
+        this.saveData();
+        if (USE_FIREBASE && db) { 
+            try { 
+                await fbStoreMod.setDoc(fbStoreMod.doc(db,
+            "works", data.id.toString()), data);
+        } catch(e){}
+    }
+},
+    
+    async deleteWork(id) {
+        this.works = this.works.filter(w => w.id !== id);
+        this.saveData();
+        if (USE_FIREBASE && db) { 
+            try { 
+                await fbStoreMod.deleteDoc(fbStoreMod.doc(db,
+            "works", id.toString()));
+        } catch(e){}
+    }
+        ui.renderWorks(); 
+        ui.renderBookmarks(); 
+        ui.showToast('Karya berhasil dihapus!');
+},
+    
+    async deleteShare(id) {
+        this.shares = this.shares.filter(s => s.id !== id);
+        this.saveData();
+        if (USE_FIREBASE && db && fbStoreMod) { 
+            try { 
+                await fbStoreMod.deleteDoc(fbStoreMod.doc(db,
+            "shares", id.toString()));
+        } catch(e){}
+    }
+        ui.renderShares(); 
+        ui.renderWorks(); 
+        ui.showToast('Post sharing dihapus!');
+},
+    
+    async postComment() {
+        const input = document.getElementById('comment-input');
+        const text = input.value.trim();
+        if(!text) return;
+        const { type, id
+    } = this.activeCommentContext;
+        if(!type || !id) return;
+        
+        const arr = type === 'share' ? this.shares : this.works;
+        const item = arr.find(i => i.id === id);
+        if(item) {
+            if(!item.comments) item.comments = [];
+            const d = new Date();
+            const newComment = {
+                id: Date.now(),
+                author: this.currentUser.name,
+                authorUser: this.currentUser.username,
+                avatar: this.currentUser.avatar,
+                text: text,
+                time: d.toLocaleDateString('id-ID',
+            {day: 'numeric', month: 'short'
+            }) + ', ' + d.toLocaleTimeString('id-ID',
+            {hour: '2-digit', minute: '2-digit'
+            })
+        };
+            item.comments.push(newComment);
+            this.saveData();
+            
+            if (USE_FIREBASE && db && fbStoreMod) {
+                const collName = type === 'share' ? "shares": "works";
+                try { 
+                    await fbStoreMod.updateDoc(fbStoreMod.doc(db, collName, item.id.toString()),
+                { comments: item.comments
+                });
+            } catch(e) {}
+        }
+            
+            input.value = '';
+            ui.renderComments();
+            type === 'share' ? ui.renderShares() : ui.renderWorks();
+    }
+},
+
+    async deleteComment(commentId) {
+        const { type, id
+    } = this.activeCommentContext;
+        const arr = type === 'share' ? this.shares : this.works;
+        const item = arr.find(i => i.id === id);
+        if(item && item.comments) {
+            item.comments = item.comments.filter(c => c.id !== commentId);
+            this.saveData();
+            
+            if (USE_FIREBASE && db && fbStoreMod) {
+                const collName = type === 'share' ? "shares": "works";
+                try { 
+                    await fbStoreMod.updateDoc(fbStoreMod.doc(db, collName, item.id.toString()),
+                { comments: item.comments
+                });
+            } catch(e) {}
+        }
+            
+            ui.renderComments();
+            type === 'share' ? ui.renderShares() : ui.renderWorks();
+            ui.showToast('Komentar dihapus');
+    }
+},
+
+    saveData() {
+        localStorage.setItem('aksara_data_users_v27', JSON.stringify(this.users)); 
+        localStorage.setItem('aksara_data_works_v27', JSON.stringify(this.works));
+        localStorage.setItem('aksara_data_shares_v27', JSON.stringify(this.shares)); 
+        localStorage.setItem('aksara_data_bookmarks_v27', JSON.stringify(this.bookmarks));
+        localStorage.setItem('aksara_data_library_v27', JSON.stringify(this.libraryBooks));
+}
+};
+
+const ui = {
+    quillInstance: null, 
+    chartInstance: null, 
+    currentChartData: null, 
+    currentChartType: 'weekly', 
+    toastTimeout: null, 
+    saveTimeout: null,
+    parsedWordHtml: '', 
+    readPages: [], 
+    currentReadPage: 0, 
+    currentShareImageBase64: null, 
+    selectedAvatar: null, 
+    cropper: null, 
+    observer: null,
+    novelToc: [],
+    isWriterMode: false,
+
+    observeElements() {
+        if(!this.observer) {
+            this.observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) { entry.target.classList.add('active');
+                }
+            });
+        },
+        { threshold: 0.1
+        });
+    }
+        setTimeout(() => { 
+            document.querySelectorAll('.reveal').forEach(el => this.observer.observe(el));
+    },
+    100);
+},
+
+    togglePassword(id) { 
+        const i = document.getElementById(id); 
+        const ic = document.getElementById('icon-' + id); 
+        if (i.type === 'password') { 
+            i.type = 'text'; ic.classList.replace('fa-eye', 'fa-eye-slash');
+    } else { 
+            i.type = 'password'; ic.classList.replace('fa-eye-slash', 'fa-eye');
+    }
+},
+
+    getUserDisplayData(username, defaultAvatar) {
+        const u = appState.users.find(x => x.username === username);
+        if(u) return { av: u.avatar || avatarOptions[
+            0
+        ], grayClass: u.useGrayscale ? 'is-grayscale' : '', name: u.name, bio: u.bio
+    };
+        return { av: defaultAvatar || avatarOptions[
+            0
+        ], grayClass: '', name: username, bio: ''
+    };
+},
+
+    updateNavAuth() {
+        const desktop = document.getElementById('nav-user-area-desktop');
+        const mobile = document.getElementById('nav-user-area-mobile');
+        
+        const bellHtml = `
+            <button onclick="window.ui.reopenPromo()" class="w-8 h-8 md:w-9 md:h-9 rounded-full bg-white text-slate-400 hover:text-indigo-600 border border-slate-200 shadow-sm flex items-center justify-center transition relative mr-2">
+                <i class="fa-solid fa-bell"></i>
+                <span id="bell-indicator" class="absolute top-0 right-0 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white hidden"></span>
+            </button>
+        `;
+
+        if(appState.currentUser) {
+            const uData = this.getUserDisplayData(appState.currentUser.username, appState.currentUser.avatar);
+            const displayRole = appState.currentUser.jabatan === 'Pembimbing' ? 'Pembimbing' : (appState.currentUser.role === 'dev' ? 'Developer' : (appState.currentUser.jabatan || 'Anggota'));
+            
+            desktop.innerHTML = `${bellHtml
+        }<div class="text-right hidden sm:block cursor-pointer" onclick="window.ui.navigate('pengaturan')"><div class="text-xs font-bold text-slate-800 hover:text-indigo-600 transition">${appState.currentUser.name
+        }</div><div class="text-[9px] text-indigo-500 uppercase font-bold tracking-widest">${displayRole
+        }</div></div><img src="${uData.av}" onerror="this.src='photo 1.png'" onclick="window.ui.navigate('pengaturan')" class="w-8 h-8 md:w-9 md:h-9 rounded-full border border-slate-200 cursor-pointer shadow-sm avatar-bw ${uData.grayClass} ml-2"><button onclick="window.appState.logout()" class="w-8 h-8 md:w-9 md:h-9 rounded-full bg-slate-100 text-slate-500 hover:bg-rose-100 hover:text-rose-500 transition ml-2 flex items-center justify-center"><i class="fa-solid fa-power-off text-[10px]"></i></button>`;
+            
+            mobile.innerHTML = `${bellHtml
+        }<img src="${uData.av}" onerror="this.src='photo 1.png'" onclick="window.ui.navigate('pengaturan')" class="w-8 h-8 rounded-full border border-slate-200 cursor-pointer shadow-sm avatar-bw ${uData.grayClass}"><button onclick="window.appState.logout()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-rose-100 hover:text-rose-500 transition ml-2 flex items-center justify-center"><i class="fa-solid fa-power-off text-[10px]"></i></button>`;
+            
+            const shareInputAv = document.getElementById('share-input-avatar-container');
+            if(shareInputAv) shareInputAv.innerHTML = `<img src="${uData.av}" onerror="this.src='photo 1.png'" class="w-full h-full rounded-full avatar-bw ${uData.grayClass} object-cover">`;
+    } else {
+            const outHtml = `${bellHtml
+        }<button onclick="window.ui.openAuth('login')" class="text-xs font-bold text-indigo-600 px-2 py-2 rounded-lg transition">Masuk</button><button onclick="window.ui.openAuth('register')" class="bg-indigo-600 text-white text-[10px] md:text-xs font-bold px-3 py-2 rounded-xl shadow-md transition">Daftar</button>`;
+            desktop.innerHTML = outHtml; 
+            mobile.innerHTML = outHtml;
+            
+            const shareInputAv = document.getElementById('share-input-avatar-container');
+            if(shareInputAv) shareInputAv.innerHTML = `<i class="fa-solid fa-user"></i>`;
+    }
+
+        if(appState.activePromo) this.updateBellIndicator();
+},
+
+    openAuth(m) { 
+        document.getElementById('view-auth').classList.remove('hidden'); 
+        document.body.style.overflow = 'hidden'; 
+        if((m === 'register' && document.getElementById('register-name-group').classList.contains('hidden')) || (m === 'login' && !document.getElementById('register-name-group').classList.contains('hidden'))) this.toggleAuthMode();
+},
+    
+    closeAuth() { 
+        document.getElementById('view-auth').classList.add('hidden'); 
+        document.body.style.overflow = 'auto';
+},
+    
+    toggleAuthMode() { 
+        const h = document.getElementById('register-name-group').classList.contains('hidden'); 
+        document.getElementById('register-name-group').classList.toggle('hidden'); 
+        document.getElementById('register-pass-confirm-group').classList.toggle('hidden'); 
+        document.getElementById('auth-title').innerText = h ? 'Daftar Sistem' : 'Akses Ruang Aksara'; 
+        document.getElementById('auth-btn').innerText = h ? 'Buat Akun' : 'Masuk'; 
+        document.getElementById('auth-switch-text').innerText = h ? 'Sudah terdaftar?' : 'Belum memiliki akses?'; 
+        document.getElementById('auth-switch-btn').innerText = h ? 'Masuk di sini' : 'Daftar Sistem';
+},
+
+    navigate(sId) { 
+        if(!document.getElementById('read-modal').classList.contains('hidden')) this.closeReader();
+        if(!document.getElementById('sec-editor').classList.contains('hidden')) this.closeEditor();
+
+        document.querySelectorAll('.view-section:not(#sec-editor)').forEach(el => el.classList.remove('active')); 
+        if(sId === 'karya') this.showKaryaGrid(); 
+        if(sId === 'pengaturan') this.loadSettingsData(); 
+        
+        document.getElementById('sec-' + sId).classList.add('active'); 
+        window.scrollTo(0,
+    0); 
+        
+        ['beranda', 'perpus', 'tersimpan', 'tentang'
+    ].forEach(id => {
+            const el = document.getElementById('m-nav-' + id);
+            if(el) {
+                if(id === sId) { 
+                    el.classList.add('text-indigo-600'); 
+                    el.classList.remove('text-slate-400');
+            } else { 
+                    el.classList.remove('text-indigo-600'); 
+                    el.classList.add('text-slate-400');
+            }
+        }
+    });
+        
+        this.renderAll(); 
+        this.observeElements();
+},
+    
+    setupAvatarGrid() {
+        const grid = document.getElementById('avatar-selection-grid');
+        grid.innerHTML = avatarOptions.map((url, i) => `<img src="${url}" onerror="this.src='https://placehold.co/100x100?text=P${i+1}'" onclick="window.ui.selectAvatar('${url}', ${i})" id="avatar-opt-${i}" class="w-10 h-10 md:w-12 md:h-12 rounded-full avatar-option border-slate-200 avatar-bw object-cover mx-auto">`).join('');
+},
+    
+    selectAvatar(url, idx) {
+        this.selectedAvatar = url; 
+        document.getElementById('current-avatar-preview').src = url;
+        document.querySelectorAll('.avatar-option').forEach(el => el.classList.remove('selected'));
+        if(idx > -1) document.getElementById(`avatar-opt-${idx
+    }`).classList.add('selected');
+},
+    
+    handleCustomAvatarUpload(e) {
+        const file = e.target.files[
+        0
+    ]; 
+        if(!file) return;
+        const r = new FileReader(); 
+        r.onload = (ev) => { 
+            document.getElementById('cropper-image').src = ev.target.result;
+            document.getElementById('cropper-modal').classList.remove('hidden');
+            document.getElementById('cropper-modal').classList.add('flex');
+            if(this.cropper) this.cropper.destroy();
+            this.cropper = new Cropper(document.getElementById('cropper-image'),
+        { aspectRatio: 1, viewMode: 1, autoCropArea: 1
+        });
+    }; 
+        r.readAsDataURL(file);
+        e.target.value = '';
+},
+    
+    closeCropper() {
+        document.getElementById('cropper-modal').classList.add('hidden');
+        document.getElementById('cropper-modal').classList.remove('flex');
+        if(this.cropper) this.cropper.destroy();
+},
+    
+    saveCrop() {
+        if(!this.cropper) return;
+        const canvas = this.cropper.getCroppedCanvas({ width: 256, height: 256
+    });
+        const base64Url = canvas.toDataURL('image/jpeg',
+    0.8);
+        this.selectAvatar(base64Url,
+    -1);
+        this.closeCropper();
+},
+
+    setAvatarMode(isKlasik) {
+        const preview = document.getElementById('current-avatar-preview');
+        const btnNormal = document.getElementById('btn-mode-normal');
+        const btnKlasik = document.getElementById('btn-mode-klasik');
+        const slider = document.getElementById('mode-slider');
+        
+        if (isKlasik) {
+            preview.classList.add('is-grayscale');
+            btnKlasik.classList.add('text-indigo-600');
+            btnKlasik.classList.remove('text-slate-500');
+            btnNormal.classList.add('text-slate-500');
+            btnNormal.classList.remove('text-indigo-600');
+            slider.style.transform = 'translateX(100%)';
+    } else {
+            preview.classList.remove('is-grayscale');
+            btnNormal.classList.add('text-indigo-600');
+            btnNormal.classList.remove('text-slate-500');
+            btnKlasik.classList.add('text-slate-500');
+            btnKlasik.classList.remove('text-indigo-600');
+            slider.style.transform = 'translateX(0)';
+    }
+        window.ui.tempUseGrayscale = isKlasik;
+},
+
+    loadSettingsData() {
+        if(!appState.currentUser) return;
+        document.getElementById('setting-user-display').innerText = '@' + appState.currentUser.username; 
+        const displayRole = appState.currentUser.jabatan === 'Pembimbing' ? 'Pembimbing' : (appState.currentUser.role === 'dev' ? 'Developer' : (appState.currentUser.jabatan || 'Anggota'));
+        document.getElementById('setting-role-display').innerText = displayRole;
+        
+        document.getElementById('setting-name-input').value = appState.currentUser.name; 
+        document.getElementById('setting-bio-input').value = appState.currentUser.bio || '';
+        
+        const jabatanInput = document.getElementById('setting-jabatan-input');
+        jabatanInput.value = appState.currentUser.jabatan || 'Anggota';
+        if(appState.currentUser.role === 'dev' || appState.currentUser.jabatan === 'Pembimbing') {
+            jabatanInput.disabled = false;
+            jabatanInput.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+            jabatanInput.classList.add('bg-white/80', 'text-slate-800');
+    } else {
+            jabatanInput.disabled = true;
+            jabatanInput.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+            jabatanInput.classList.remove('bg-white/80', 'text-slate-800');
+    }
+
+        const av = appState.currentUser.avatar || avatarOptions[
+        0
+    ]; 
+        this.selectedAvatar = av; 
+        
+        const previewImg = document.getElementById('current-avatar-preview');
+        previewImg.src = av;
+        
+        const isGrayscale = !!appState.currentUser.useGrayscale;
+        this.setAvatarMode(isGrayscale);
+},
+
+    renderTentangDev() {
+        const container = document.getElementById('album-organisasi-container');
+        const users = appState.users;
+        
+        const groupUsers = (filterFn) => {
+            return users.filter(filterFn).map(d => `
+                <div class="glass-panel p-5 rounded-3xl text-center glass-panel-hover flex flex-col items-center">
+                    <img src="${d.avatar||avatarOptions[0]}" class="w-16 h-16 rounded-full border-2 border-white shadow-md avatar-bw ${d.useGrayscale ? 'is-grayscale' : ''} mb-3 object-cover cursor-pointer" onclick="window.ui.showAuthorProfile('${d.username}')">
+                    <h4 class="font-bold text-slate-800 text-sm cursor-pointer hover:text-indigo-600 transition" onclick="window.ui.showAuthorProfile('${d.username}')">${d.name
+        }</h4>
+                    <p class="text-[9px] text-indigo-600 uppercase font-bold tracking-widest mt-1 mb-2 bg-indigo-50 inline-block px-2 py-0.5 rounded">${d.role === 'dev' && d.jabatan !== 'Pembimbing' ? 'Developer' : (d.jabatan || 'Anggota')
+        }</p>
+                    <p class="text-[10px] text-slate-500 line-clamp-2">${d.bio || 'Membangun karya sastra.'
+        }</p>
+                </div>
+            `).join('');
+    };
+
+        const mutlakHtml = groupUsers(u => u.role === 'dev' || u.jabatan === 'Pembimbing');
+        const pengurusHtml = groupUsers(u => u.role !== 'dev' && u.jabatan !== 'Pembimbing' && ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara'
+    ].includes(u.jabatan));
+        const anggotaHtml = groupUsers(u => u.role !== 'dev' && u.jabatan !== 'Pembimbing' && (!u.jabatan || u.jabatan === 'Anggota'));
+
+        let fullHtml = '';
+        
+        if(mutlakHtml) fullHtml += `<div><h4 class="text-sm font-bold text-slate-500 uppercase tracking-widest mb-4 border-b border-slate-200 pb-2">Developer & Pembimbing</h4><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">${mutlakHtml
+    }</div></div>`;
+        if(pengurusHtml) fullHtml += `<div><h4 class="text-sm font-bold text-slate-500 uppercase tracking-widest mb-4 border-b border-slate-200 pb-2">Pengurus Inti</h4><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">${pengurusHtml
+    }</div></div>`;
+        if(anggotaHtml) fullHtml += `<div><h4 class="text-sm font-bold text-slate-500 uppercase tracking-widest mb-4 border-b border-slate-200 pb-2">Anggota Sastrakreasi</h4><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">${anggotaHtml
+    }</div></div>`;
+        
+        if(!fullHtml) {
+            fullHtml = `<p class="text-center text-xs text-slate-400 w-full">Belum ada anggota terdaftar. Silakan registrasi.</p>`;
+    }
+        
+        container.innerHTML = fullHtml;
+},
+
+    showToast(msg) { 
+        const t = document.getElementById('ui-toast'); 
+        document.getElementById('toast-message').innerText = msg; 
+        t.classList.remove('translate-y-32', 'opacity-0'); 
+        
+        if(this.toastTimeout) clearTimeout(this.toastTimeout); 
+        
+        this.toastTimeout = setTimeout(() => { 
+            t.classList.add('translate-y-32', 'opacity-0');
+    },
+    3000);
+},
+
+    handleShareImageSelect(e) { 
+        const f = e.target.files[
+        0
+    ]; 
+        if(!f) return; 
+        const r = new FileReader(); 
+        r.onload = (ev) => { 
+            this.currentShareImageBase64 = ev.target.result; 
+            document.getElementById('share-image-preview').src = this.currentShareImageBase64; 
+            document.getElementById('share-image-preview-container').classList.remove('hidden');
+    }; 
+        r.readAsDataURL(f);
+},
+    
+    removeShareImage() { 
+        this.currentShareImageBase64 = null; 
+        document.getElementById('share-image-input').value = ''; 
+        document.getElementById('share-image-preview-container').classList.add('hidden');
+},
+
+    renderAll() { 
+        this.renderShares(); 
+        this.renderWorks(); 
+        this.renderBookmarks(); 
+        this.renderHomeRecommendations();
+},
+
+    renderShares() {
+        const c = document.getElementById('sharing-feed');
+        if(!c) return;
+        
+        const sortedShares = [...appState.shares
+    ].sort((a, b) => {
+            const scoreA = a.id + ((a.likedBy?.length || a.likes || 0) * 43200000); 
+            const scoreB = b.id + ((b.likedBy?.length || b.likes || 0) * 43200000);
+            return scoreB - scoreA;
+    });
+
+        c.innerHTML = sortedShares.length ? sortedShares.map(s => {
+            const uData = window.ui.getUserDisplayData(s.authorUser, s.avatar);
+            const numLikes = s.likedBy ? s.likedBy.length : (s.likes || 0);
+            const numComments = s.comments ? s.comments.length : 0;
+            const isLiked = appState.currentUser && s.likedBy && s.likedBy.includes(appState.currentUser.username);
+            const heartClass = isLiked ? "fa-solid text-rose-500": "fa-regular text-slate-500 hover:text-rose-500";
+            const isOwner = appState.currentUser && appState.currentUser.username === s.authorUser;
+            const delBtn = isOwner ? `<button onclick="window.appState.deleteShare(${s.id})" class="absolute top-4 right-4 w-7 h-7 rounded-full bg-rose-50 text-rose-400 hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center transition shadow-sm"><i class="fa-solid fa-trash text-[10px]"></i></button>` : '';
+            
+            return `<div class="glass-panel p-4 md:p-5 rounded-2xl border border-white flex gap-3 md:gap-4 mb-4 reveal relative"><img src="${uData.av}" onerror="this.src='photo 1.png'" class="w-10 h-10 rounded-full border border-slate-200 shadow-sm shrink-0 cursor-pointer avatar-bw ${uData.grayClass} object-cover" onclick="window.ui.showAuthorProfile('${s.authorUser}')"><div class="w-full pr-8"><div class="font-bold text-xs md:text-sm mb-1 text-slate-800 cursor-pointer hover:text-indigo-600 transition" onclick="window.ui.showAuthorProfile('${s.authorUser}')">${uData.name || s.author
+        } <span class="font-normal text-[9px] md:text-[10px] text-slate-400 ml-2">${s.time
+        }</span></div>${s.text ? `<p class="text-xs md:text-sm text-slate-600 mb-3">${s.text
+            }</p>` : ''
+        }${s.image ? `<img src="${s.image}" class="max-h-48 md:max-h-64 rounded-xl border border-slate-200 mb-3 object-cover shadow-sm w-full md:w-auto">` : ''
+        }<div class="flex gap-4 items-center"><button onclick="window.appState.requireAuth(() => window.appState.toggleLike('share', ${s.id}))" class="text-[10px] md:text-xs font-bold transition flex items-center gap-1 ${isLiked ? 'text-rose-500' : 'text-slate-500 hover:text-rose-500'}"><i class="${heartClass} fa-heart"></i> ${numLikes
+        }</button><button onclick="window.ui.openCommentModal('share', ${s.id})" class="text-[10px] md:text-xs font-bold text-slate-500 hover:text-indigo-600 transition flex items-center gap-1"><i class="fa-regular fa-comment"></i> ${numComments
+        }</button></div></div>${delBtn
+        }</div>`;
+    }).join('') : '<p class="text-xs text-slate-400 italic">Belum ada transmisi data.</p>';
+        this.observeElements();
+},
+    
+    showAuthorProfile(uName) {
+        const uData = this.getUserDisplayData(uName);
+        const uObj = appState.users.find(u => u.username === uName);
+        const profImg = document.getElementById('view-profile-avatar');
+        
+        profImg.src = uData.av;
+        if(uData.grayClass) profImg.classList.add('is-grayscale'); 
+        else profImg.classList.remove('is-grayscale');
+        
+        document.getElementById('view-profile-name').innerText = uData.name; 
+        document.getElementById('view-profile-user').innerText = '@' + uName; 
+        document.getElementById('view-profile-bio').innerText = uData.bio || "Penulis misterius yang belum menambahkan bio."; 
+        
+        let adminPanel = '';
+        const isStaff = appState.currentUser && (appState.currentUser.role === 'dev' || appState.currentUser.jabatan === 'Pembimbing');
+        
+        if (isStaff && uObj && uObj.username !== appState.currentUser.username) {
+            adminPanel = `
+                <div class="mt-4 pt-4 border-t border-slate-200 text-left">
+                    <label class="block text-[10px] uppercase tracking-wide font-bold text-slate-500 mb-2"><i class="fa-solid fa-shield-halved text-indigo-500 mr-1"></i> Panel Admin (Ubah Jabatan)</label>
+                    <div class="flex gap-2">
+                        <select id="admin-change-jabatan" class="flex-grow px-2 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none font-semibold text-slate-700 shadow-inner">
+                            <option value="Anggota" ${uObj.jabatan === 'Anggota' ? 'selected' : ''
+        }>Anggota</option>
+                            <option value="Pembimbing" ${uObj.jabatan === 'Pembimbing' ? 'selected' : ''
+        }>Pembimbing</option>
+                            <option value="Ketua" ${uObj.jabatan === 'Ketua' ? 'selected' : ''
+        }>Ketua</option>
+                            <option value="Wakil Ketua" ${uObj.jabatan === 'Wakil Ketua' ? 'selected' : ''
+        }>Wakil Ketua</option>
+                            <option value="Sekretaris" ${uObj.jabatan === 'Sekretaris' ? 'selected' : ''
+        }>Sekretaris</option>
+                            <option value="Bendahara" ${uObj.jabatan === 'Bendahara' ? 'selected' : ''
+        }>Bendahara</option>
+                        </select>
+                        <button onclick="window.ui.adminSaveJabatan('${uName}')" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-indigo-700 transition shadow-md">Simpan</button>
+                    </div>
+                </div>
+            `;
+    }
+        document.getElementById('view-profile-admin-panel').innerHTML = adminPanel;
+        document.getElementById('profile-modal').classList.remove('hidden');
+},
+
+    adminSaveJabatan(uName) {
+        const newJabatan = document.getElementById('admin-change-jabatan').value;
+        const uObj = appState.users.find(u => u.username === uName);
+        if(uObj) {
+            uObj.jabatan = newJabatan;
+            if (USE_FIREBASE && db && fbStoreMod && uObj.uid) {
+                fbStoreMod.updateDoc(fbStoreMod.doc(db,
+            "users", uObj.uid),
+            { jabatan: newJabatan
+            }).catch(e => console.error(e));
+        }
+            appState.saveData();
+            this.showToast(`Jabatan @${uName
+        } diubah menjadi ${newJabatan
+        }`);
+            this.renderTentangDev();
+    }
+},
+
+    checkoutPremium(workId, title, price) {
+        alert(`FITUR PREMIUM\n\nBuku: ${title
+    }\nHarga Akses: Rp ${price
+    }\n\nFitur ini akan membuka QRIS/Virtual Account saat server Payment Gateway terkoneksi.`);
+},
+
+    buildWorkCard(w, isOwner = false, context = 'karya') {
+        const isSaved = appState.bookmarks.includes(w.id);
+        const vis = w.visibilitas || 'Publik';
+        let visBadge = vis === 'Privat' ? 'bg-rose-100 text-rose-700' : (vis === 'Premium' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700');
+        
+        const role = appState.currentUser ? appState.currentUser.role : 'member';
+        const canSeeStats = isOwner || ['dev', 'pembimbing'
+    ].includes(role);
+        const hasBought = w.buyers && appState.currentUser && w.buyers.includes(appState.currentUser.username);
+        const numLikes = w.likedBy ? w.likedBy.length : (w.likes || 0);
+        const numComments = w.comments ? w.comments.length : 0;
+        const isLiked = appState.currentUser && w.likedBy && w.likedBy.includes(appState.currentUser.username);
+        const heartClass = isLiked ? "text-rose-500": "text-slate-400 hover:text-rose-500";
+
+        let actionBtns = '';
+        
+        if (isOwner && context === 'karya') {
+            actionBtns = `<button onclick="window.ui.openStatsModal(${w.id})" class="text-[10px] md:text-xs uppercase tracking-wider text-indigo-600 font-bold mr-3 transition hover:underline"><i class="fa-solid fa-chart-pie"></i> Stats</button><button onclick="window.ui.editWork(${w.id})" class="text-[10px] md:text-xs uppercase tracking-wider text-amber-500 font-bold mr-3 transition hover:underline"><i class="fa-solid fa-pen"></i> Edit</button><button onclick="window.appState.deleteWork(${w.id})" class="text-[10px] md:text-xs uppercase tracking-wider text-rose-500 font-bold transition hover:underline"><i class="fa-solid fa-trash"></i> Hapus</button>`;
+    } else {
+            let staffStatBtn = canSeeStats ? `<button onclick="window.ui.openStatsModal(${w.id})" class="text-[10px] md:text-xs uppercase tracking-wider text-indigo-600 font-bold mr-3 transition hover:underline"><i class="fa-solid fa-chart-pie"></i> Stats</button>` : '';
+            if(vis === 'Premium' && !hasBought && !canSeeStats) {
+                    actionBtns = `${staffStatBtn
+            }<button onclick="window.appState.requireAuth(() => window.ui.checkoutPremium(${w.id}, '${w.title.replace(/'/g, "\\'")}', ${w.price || 0}))" class="text-[10px] md:text-xs uppercase tracking-wider text-white font-bold bg-amber-500 hover:bg-amber-600 px-4 py-1.5 rounded-xl shadow-md transition"><i class="fa-solid fa-crown mr-1"></i> Premium</button>`;
+        } else {
+                    actionBtns = `${staffStatBtn
+            }<button onclick="window.ui.openReader(${w.id})" class="text-[10px] md:text-xs uppercase tracking-wider text-white font-bold bg-slate-800 hover:bg-slate-700 px-4 py-1.5 rounded-xl shadow-md transition">Baca</button>`;
+        }
+    }
+
+        return `<div class="glass-panel rounded-2xl md:rounded-3xl p-5 md:p-6 glass-panel-hover flex flex-col h-full group reveal"><div class="flex justify-between items-start mb-3 md:mb-4"><div class="flex gap-1 md:gap-2 flex-wrap"><span class="text-[8px] md:text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-md ${w.status === 'Completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}">${w.status
+    }</span><span class="text-[8px] md:text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-md ${visBadge}">${vis
+    }</span></div><button onclick="window.appState.requireAuth(() => window.appState.toggleBookmark(${w.id}))" class="text-base md:text-lg ${isSaved ? 'text-indigo-600' : 'text-slate-300 hover:text-indigo-400'} transition"><i class="fa-solid fa-bookmark"></i></button></div><h3 class="font-bold text-base md:text-lg text-slate-800 leading-tight mb-1 line-clamp-1">${w.title
+    }</h3><p class="text-[9px] md:text-[10px] uppercase tracking-widest text-slate-500 mb-2 md:mb-3 cursor-pointer hover:text-indigo-600 transition" onclick="window.ui.showAuthorProfile('${w.authorUser}')">OLEH ${w.author
+    } • ${w.genre
+    }</p><p class="text-xs md:text-sm text-slate-600 line-clamp-3 mb-4 md:mb-5 flex-grow">${w.desc || 'Tidak ada metadata.'
+    }</p><div class="pt-3 md:pt-4 border-t border-slate-200/50 flex justify-between items-center mt-auto"><div class="flex gap-3"><button onclick="window.appState.requireAuth(() => window.appState.toggleLike('work', ${w.id}))" class="text-[10px] md:text-xs font-bold transition flex items-center gap-1 ${heartClass}"><i class="fa-solid fa-heart"></i> ${numLikes
+    }</button><button onclick="window.ui.openCommentModal('work', ${w.id})" class="text-[10px] md:text-xs font-bold text-slate-500 hover:text-indigo-600 transition flex items-center gap-1"><i class="fa-regular fa-comment"></i> ${numComments
+    }</button></div><div>${actionBtns
+    }</div></div></div>`;
+},
+    
+    renderWorks() {
+        const pubC = document.getElementById('public-works-container');
+        if(pubC) {
+            const role = appState.currentUser ? appState.currentUser.role : 'member';
+            const cUser = appState.currentUser ? appState.currentUser.username : '';
+            const pubW = appState.works.filter(w => {
+                if((w.visibilitas || 'Publik') === 'Privat') return (w.authorUser === cUser || ['dev','pembimbing'
+            ].includes(role));
+                return true;
+        });
+            
+            pubC.innerHTML = pubW.map(w => this.buildWorkCard(w, w.authorUser === cUser, 'beranda')).join('');
+    }
+        
+        const myW = document.getElementById('my-works-container');
+        if(myW && appState.currentUser) {
+            const my = appState.works.filter(w => w.authorUser === appState.currentUser.username);
+            myW.innerHTML = my.length ? my.map(w => this.buildWorkCard(w,
+        true, 'karya')).join('') : `<div class="col-span-full text-center py-12 glass-panel rounded-3xl border-dashed border-slate-300"><p class="text-slate-500 text-xs">Belum ada karya.</p></div>`;
+    }
+
+        const myShares = document.getElementById('my-shares-container');
+        if(myShares && appState.currentUser) {
+            const myS = appState.shares.filter(s => s.authorUser === appState.currentUser.username).sort((a,b) => b.id - a.id);
+            myShares.innerHTML = myS.length ? myS.map(s => {
+                const authorData = window.ui.getUserDisplayData(s.authorUser, s.avatar);
+                const numLikes = s.likedBy ? s.likedBy.length : (s.likes || 0);
+                const dateStr = new Date(s.id).toLocaleDateString('id-ID');
+                return `<div class="bg-white/60 p-4 rounded-2xl border border-white flex gap-3 relative shadow-sm">
+                    <img src="${authorData.av}" onerror="this.src='photo 1.png'" class="w-10 h-10 rounded-full border border-slate-200 shadow-sm shrink-0 avatar-bw ${authorData.grayClass} object-cover">
+                    <div class="w-full pr-8"><div class="font-bold text-xs text-slate-800 mb-1">${authorData.name
+            } <span class="font-normal text-[9px] text-slate-400 ml-2">${dateStr
+            }</span></div>${s.text ? `<p class="text-xs text-slate-600 mb-2 line-clamp-2">${s.text
+                }</p>` : ''
+            }${s.image ? `<div class="text-[10px] text-indigo-500 mb-2"><i class="fa-solid fa-image"></i> Ada lampiran gambar</div>` : ''
+            }<div class="text-[10px] font-bold text-rose-500"><i class="fa-solid fa-heart"></i> ${numLikes
+            } Disukai</div></div><button onclick="window.appState.deleteShare(${s.id})" class="absolute top-4 right-4 w-6 h-6 rounded-full bg-rose-50 text-rose-400 hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center transition shadow-sm"><i class="fa-solid fa-trash text-[9px]"></i></button></div>`;
+        }).join('') : `<p class="text-xs text-slate-400 italic">Belum ada riwayat sharing.</p>`;
+    }
+
+        this.observeElements();
+},
+    
+    renderBookmarks() {
+        const c = document.getElementById('bookmark-container'); if(!c) return;
+        const cUser = appState.currentUser ? appState.currentUser.username : '';
+        const sw = appState.works.filter(w => appState.bookmarks.includes(w.id));
+        c.innerHTML = sw.length ? sw.map(w => this.buildWorkCard(w, w.authorUser === cUser, 'tersimpan')).join('') : `<div class="col-span-full text-center py-16 glass-panel rounded-3xl border-dashed border-slate-300"><p class="text-slate-500 text-xs">Tidak ada arsip tersimpan.</p></div>`;
+        this.observeElements();
+},
+
+    renderHomeRecommendations() {
+        const cont = document.getElementById('home-recommendation-list'); if(!cont) return;
+        const books = appState.libraryBooks.slice(0,
+    3);
+        cont.innerHTML = books.map(b => `
+            <div onclick="window.ui.navigate('perpus')" class="bg-white/60 p-2 md:p-3 rounded-xl border border-white hover:border-indigo-300 shadow-sm cursor-pointer transition flex items-center gap-3">
+                <img src="${b.cover || 'https://placehold.co/100x150/e0e7ff/4f46e5?text=Buku'}" class="w-10 h-14 object-cover rounded-md shadow-sm border border-slate-100">
+                <div>
+                    <h4 class="text-xs md:text-sm font-bold text-slate-800 line-clamp-1">${b.title
+    }</h4>
+                    <p class="text-[9px] md:text-[10px] text-slate-500 line-clamp-1">${b.desc
+    }</p>
+                </div>
+            </div>
+        `).join('') + (books.length === 0 ? '<p class="text-[10px] text-slate-400 italic">Belum ada rekomendasi</p>' : '');
+},
+
+    renderLibrary() {
+        const btnAdmin = document.getElementById('btn-admin-addbook');
+        const isAdmin = appState.currentUser && appState.currentUser.role === 'dev';
+        if(btnAdmin) { 
+            if (isAdmin) btnAdmin.classList.remove('hidden'); 
+            else btnAdmin.classList.add('hidden');
+    }
+        
+        const list = document.getElementById('library-book-list'); if(!list) return;
+
+        const searchTerm = (document.getElementById('lib-search')?.value || '').toLowerCase();
+        const sortType = document.getElementById('lib-sort')?.value || 'newest';
+
+        let filteredBooks = appState.libraryBooks.filter(b => 
+            (b.title || '').toLowerCase().includes(searchTerm) || 
+            (b.desc || '').toLowerCase().includes(searchTerm)
+        );
+
+        filteredBooks.sort((a, b) => {
+            const timeA = a.createdAt || a.id;
+            const timeB = b.createdAt || b.id;
+            if (sortType === 'newest') return timeB - timeA;
+            if (sortType === 'oldest') return timeA - timeB;
+            if (sortType === 'az') return (a.title || '').localeCompare(b.title || '');
+            if (sortType === 'za') return (b.title || '').localeCompare(a.title || '');
+            return 0;
+    });
+
+        list.innerHTML = filteredBooks.length > 0 ? filteredBooks.map(b => `
+            <div class="p-3 bg-white/70 border border-slate-100 rounded-2xl hover:border-indigo-400 hover:shadow-md transition flex items-start gap-3 relative group">
+                <img src="${b.cover || 'https://placehold.co/300x450/e0e7ff/4f46e5?text=Buku'}" class="w-16 book-cover cursor-pointer" onclick="window.ui.loadPDF('${b.link}')">
+                <div class="cursor-pointer flex-grow" onclick="window.ui.loadPDF('${b.link}')">
+                    <h4 class="font-bold text-slate-800 text-xs md:text-sm leading-tight line-clamp-2 pr-6">${b.title
+    }</h4>
+                    <p class="text-[9px] md:text-[10px] text-slate-500 mt-1 line-clamp-2">${b.desc
+    }</p>
+                </div>
+                ${isAdmin ? `<button onclick="window.ui.openAddBookModal('${b.id}')" class="absolute top-3 right-3 text-slate-400 hover:text-amber-500 transition opacity-0 group-hover:opacity-100"><i class="fa-solid fa-pen text-xs"></i></button>` : ''
+    }
+            </div>
+        `).join('') : '<p class="text-[10px] md:text-xs text-slate-400 italic text-center py-4">Buku tidak ditemukan.</p>';
+        
+        this.renderHomeRecommendations();
+},
+    
+    openAddBookModal(editId = null) { 
+        if(editId) {
+            const b = appState.libraryBooks.find(x => String(x.id) === String(editId));
+            if(b) {
+                document.getElementById('lib-book-title').value = b.title || '';
+                document.getElementById('lib-book-desc').value = b.desc || '';
+                document.getElementById('lib-book-cover').value = b.cover || '';
+                document.getElementById('lib-book-link').value = b.link || '';
+                appState.editBookId = editId;
+        }
+    } else {
+            document.getElementById('lib-book-title').value = '';
+            document.getElementById('lib-book-desc').value = '';
+            document.getElementById('lib-book-cover').value = '';
+            document.getElementById('lib-book-link').value = '';
+            appState.editBookId = null;
+    }
+        document.getElementById('add-book-modal').classList.remove('hidden');
+},
+
+    showKaryaGrid() { 
+        document.getElementById('karya-meta-view').classList.add('hidden'); 
+        document.getElementById('karya-grid-view').classList.remove('hidden');
+},
+    
+    togglePriceInput() {
+        const vis = document.getElementById('meta-visibilitas').value;
+        const container = document.getElementById('meta-harga-container');
+        const hargaInput = document.getElementById('meta-harga');
+        if(vis === 'Premium') { 
+            container.classList.remove('hidden');
+    } else { 
+            container.classList.add('hidden'); 
+            hargaInput.value = '';
+    }
+},
+    
+    showMetadataForm() {
+        appState.activeStoryId = Date.now(); 
+        document.getElementById('meta-judul').value = ''; 
+        document.getElementById('meta-sinopsis').value = ''; 
+        document.getElementById('word-upload').value = ''; 
+        this.parsedWordHtml = '';
+        document.getElementById('meta-visibilitas').value = 'Publik'; 
+        
+        this.togglePriceInput();
+        
+        const r = document.querySelector('input[name="upload_mode"
+    ][value="replace"
+    ]'); 
+        if(r) r.checked = true;
+        
+        document.getElementById('karya-grid-view').classList.add('hidden'); 
+        document.getElementById('karya-meta-view').classList.remove('hidden');
+},
+    
+    editWork(id) {
+        const w = appState.works.find(x => x.id === id); 
+        if(!w) return;
+        
+        this.navigate('karya');
+
+        appState.activeStoryId = id; 
+        document.getElementById('meta-judul').value = w.title; 
+        document.getElementById('meta-genre').value = w.genre; 
+        document.getElementById('meta-status').value = w.status; 
+        document.getElementById('meta-visibilitas').value = w.visibilitas || 'Publik'; 
+        document.getElementById('meta-harga').value = w.price || ''; 
+        
+        this.togglePriceInput(); 
+        
+        document.getElementById('meta-sinopsis').value = w.desc; 
+        document.getElementById('word-upload').value = ''; 
+        this.parsedWordHtml = ''; 
+        
+        document.getElementById('karya-grid-view').classList.add('hidden'); 
+        document.getElementById('karya-meta-view').classList.remove('hidden');
+},
+
+    processAndOpenEditor() {
+        const f = document.getElementById('word-upload');
+        if(f.files.length > 0) { 
+            const r = new FileReader(); 
+            r.onload = (e) => { 
+                mammoth.convertToHtml({arrayBuffer: e.target.result
+            }).then(res => { 
+                    this.parsedWordHtml = res.value; 
+                    this.openEditor();
+            }).catch(err => { 
+                    this.showToast("Gagal mengurai Word."); 
+                    this.openEditor();
+            });
+        }; 
+            r.readAsArrayBuffer(f.files[
+            0
+        ]);
+    } else { 
+            this.openEditor();
+    }
+},
+
+    toggleWriterMode() {
+        this.isWriterMode = !this.isWriterMode;
+        const toggle = document.getElementById('writer-mode-toggle');
+        const slider = document.getElementById('writer-mode-slider');
+        const icNormal = document.getElementById('icon-mode-normal');
+        const icFokus = document.getElementById('icon-mode-fokus');
+        const editorPaper = document.getElementById('editor-paper');
+        const floatingWord = document.getElementById('ui-floating-word');
+        
+        const header = document.querySelector('.editor-header-sticky');
+        const container = document.getElementById('sec-editor');
+        const sidebar = document.getElementById('editor-sidebar');
+        
+        if (this.isWriterMode) {
+            toggle.classList.replace('bg-emerald-100/30', 'bg-rose-100/30');
+            toggle.classList.replace('border-emerald-200/50', 'border-rose-200/50');
+            slider.style.transform = 'translateX(100%)';
+            
+            icNormal.classList.replace('text-emerald-600', 'text-slate-400');
+            icFokus.classList.replace('text-slate-400', 'text-rose-600');
+            icFokus.classList.add('drop-shadow-[
+            0_0_8px_rgba(225,
+            29,
+            72,
+            0.8)
+        ]');
+            
+            if(header) header.classList.add('hidden');
+            if(sidebar && !sidebar.classList.contains('hidden')) window.ui.toggleEditorToc();
+            if(floatingWord) floatingWord.classList.replace('bottom-80px', 'bottom-4');
+            editorPaper.classList.add('!mt-10'); 
+            
+            if (!document.fullscreenElement) {
+                container.requestFullscreen().catch(err => console.log(err));
+        }
+    } else {
+            toggle.classList.replace('bg-rose-100/30', 'bg-emerald-100/30');
+            toggle.classList.replace('border-rose-200/50', 'border-emerald-200/50');
+            slider.style.transform = 'translateX(0)';
+            
+            icNormal.classList.replace('text-slate-400', 'text-emerald-600');
+            icFokus.classList.replace('text-rose-600', 'text-slate-400');
+            icFokus.classList.remove('drop-shadow-[
+            0_0_8px_rgba(225,
+            29,
+            72,
+            0.8)
+        ]');
+            
+            if(header) header.classList.remove('hidden');
+            if(floatingWord) floatingWord.classList.replace('bottom-4', 'bottom-80px');
+            editorPaper.classList.remove('!mt-10');
+            
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+        }
+    }
+},
+    
+    openEditor() {
+        const j = document.getElementById('meta-judul').value || 'Tanpa Judul'; 
+        document.getElementById('editor-judul-display').value = j;
+        
+        document.getElementById('sec-editor').classList.remove('hidden'); 
+        document.getElementById('sec-editor').classList.add('active');
+
+        if(!this.quillInstance) {
+            this.quillInstance = new Quill('#quill-container',
+        { 
+                theme: 'snow', 
+                placeholder: 'Mulai mengetik...', 
+                modules: { 
+                    toolbar: [
+                    [
+                        {'header': [
+                                1,
+                                2,
+                                false
+                            ]
+                        }
+                    ],
+                    ['bold','italic','underline'
+                    ],
+                    ['blockquote'
+                    ],
+                    [
+                        {'list':'ordered'
+                        }
+                    ],
+                    ['clean'
+                    ]
+                ]
+            }
+        });
+
+            const mapTooltips = {
+                'ql-bold': 'Tebal (Bold)',
+                'ql-italic': 'Miring (Italic)',
+                'ql-underline': 'Garis Bawah (Underline)',
+                'ql-blockquote': 'Kutipan Teks (Quote)',
+                'ql-list': 'Daftar Angka (List)',
+                'ql-clean': 'Hapus Format',
+                'ql-header': 'Ukuran Judul (Pilih Heading untuk Bab)'
+        };
+            
+            document.querySelectorAll('.ql-toolbar button, .ql-toolbar .ql-picker').forEach(el => {
+                for(let c in mapTooltips) { 
+                    if(el.classList.contains(c)) {
+                        el.setAttribute('title', mapTooltips[c
+                    ]);
+                }
+            }
+        });
+
+            const toolbar = document.querySelector('.ql-toolbar');
+            if (toolbar && !document.getElementById('writer-mode-toggle')) {
+                const separator = document.createElement('div');
+                separator.className = 'w-px h-5 bg-slate-300 mx-1 md:mx-2';
+                toolbar.appendChild(separator);
+                
+                const toggleWrapper = document.createElement('div');
+                toggleWrapper.innerHTML = `
+                    <div id="writer-mode-toggle" title="Writer Mode (Fokus Tulis)" class="flex items-center bg-emerald-100/30 p-1 rounded-full border border-emerald-200/50 shadow-inner relative w-20 h-7 backdrop-blur-md transition-colors duration-500 cursor-pointer ml-1" onclick="window.ui.toggleWriterMode()">
+                        <div id="writer-mode-slider" class="absolute top-1 left-1 w-[calc(50%-4px)] h-5 bg-white rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.15)] transition-transform duration-300 ease-in-out"></div>
+                        <div class="w-1/2 h-full z-10 flex items-center justify-center text-xs text-emerald-600 transition-colors" id="icon-mode-normal"><i class="fa-solid fa-pen"></i></div>
+                        <div class="w-1/2 h-full z-10 flex items-center justify-center text-xs text-slate-400 transition-colors" id="icon-mode-fokus"><i class="fa-solid fa-fire"></i></div>
+                    </div>
+                `;
+                toolbar.appendChild(toggleWrapper.firstElementChild);
+        }
+
+            this.quillInstance.on('text-change', () => { 
+                const t = this.quillInstance.getText().trim(); 
+                const wordCount = t.length > 0 ? t.split(/\s+/).length : 0;
+                document.getElementById('editor-word-count').innerText = wordCount; 
+                
+                clearTimeout(this.saveTimeout); 
+                this.saveTimeout = setTimeout(() => { 
+                    this.silentSave(); 
+                    this.updateEditorToc();
+            },
+            1500); 
+                document.getElementById('auto-save-indicator').classList.add('hidden');
+        });
+    }
+
+        let ex = ''; 
+        const w = appState.works.find(x => x.id === appState.activeStoryId); 
+        if(w) ex = w.content || '';
+        
+        let oldWordCount = 0;
+        if (ex) {
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = ex;
+            const oldTxt = tempDiv.innerText || tempDiv.textContent || '';
+            oldWordCount = oldTxt.trim().length > 0 ? oldTxt.trim().split(/\s+/).length : 0;
+    }
+        appState.initialWordCount = oldWordCount;
+        
+        let finalHtml = ex;
+        if (this.parsedWordHtml) { 
+            const m = document.querySelector('input[name="upload_mode"
+        ]:checked')?.value || 'replace'; 
+            if(m === 'append') { 
+                finalHtml = ex + '<br><br>' + this.parsedWordHtml;
+        } else { 
+                finalHtml = this.parsedWordHtml;
+        }
+    }   
+
+        this.quillInstance.clipboard.dangerouslyPasteHTML(finalHtml);
+        this.parsedWordHtml = '';
+        this.updateEditorToc();
+
+        const txt = this.quillInstance.getText().trim(); 
+        const currentWordCount = txt.length > 0 ? txt.split(/\s+/).length : 0;
+        document.getElementById('editor-word-count').innerText = currentWordCount;
+},
+    
+    silentSave() { 
+        if(!appState.activeStoryId || !this.quillInstance) return; 
+        this.saveWorkData(); 
+        document.getElementById('auto-save-indicator').classList.remove('hidden');
+},
+    
+    saveWorkData() {
+        const txt = this.quillInstance.getText().trim(); 
+        const totalW = txt.length > 0 ? txt.split(/\s+/).length : 0; 
+        const addedWords = totalW - appState.initialWordCount;
+        
+        const w = appState.works.find(x => x.id === appState.activeStoryId);
+        let stats = w ? w.wordStats : { 'Sen': 0, 'Sel': 0, 'Rab': 0, 'Kam': 0, 'Jum': 0, 'Sab': 0, 'Min': 0, monthly: {}
+    };
+        if(!stats.monthly) stats.monthly = {};
+
+        if (addedWords > 0) {
+            const tDate = new Date(); 
+            const dStr = tDate.toLocaleDateString('id-ID',
+        {weekday: 'short'
+        }).replace('.',''); 
+            const mStr = tDate.toLocaleDateString('id-ID',
+        {month: 'short', year: 'numeric'
+        });
+            
+            const validDay = Object.keys(stats).find(k => k.toLowerCase() === dStr.toLowerCase()) || 'Sen'; 
+            stats[validDay
+        ] += addedWords; 
+            stats.monthly[mStr
+        ] = (stats.monthly[mStr
+        ] || 0) + addedWords;
+            
+            appState.initialWordCount = totalW;
+    }
+        
+        const hargaVal = document.getElementById('meta-harga').value;
+        appState.saveWork({ 
+            id: appState.activeStoryId, 
+            title: document.getElementById('meta-judul').value || 'Tanpa Judul', 
+            genre: document.getElementById('meta-genre').value, 
+            status: document.getElementById('meta-status').value, 
+            visibilitas: document.getElementById('meta-visibilitas').value, 
+            price: hargaVal ? parseInt(hargaVal) : 0, 
+            desc: document.getElementById('meta-sinopsis').value, 
+            author: appState.currentUser.name, 
+            authorUser: appState.currentUser.username, 
+            content: this.quillInstance.root.innerHTML, 
+            likedBy: w?.likedBy || [], 
+            wordStats: stats, 
+            buyers: w?.buyers || []
+    });
+},
+    
+    closeEditor() { 
+        this.saveWorkData(); 
+        document.getElementById('sec-editor').classList.add('hidden'); 
+        document.getElementById('sec-editor').classList.remove('active'); 
+        
+        if (this.isWriterMode) { this.toggleWriterMode();
+    }
+        
+        this.navigate('karya'); 
+        this.showToast('Data naskah diamankan!');
+},
+    
+    openReader(id) {
+        const w = appState.works.find(x => x.id === id); if(!w) return;
+        document.getElementById('read-title').innerText = w.title; 
+        const c = document.getElementById('read-content-container'); 
+        c.innerHTML = '';
+        
+        const tmp = document.createElement('div'); 
+        tmp.innerHTML = w.content; 
+        const pgs = Array.from(tmp.querySelectorAll('p, h1, h2, h3, blockquote, ul, ol')); 
+        
+        this.readPages = []; 
+        this.novelToc = [];
+        let cPg = ''; let pc = 0; let currentPageIdx = 0;
+        
+        pgs.forEach((p, i) => { 
+            if (['H1', 'H2', 'H3'
+        ].includes(p.tagName)) {
+                this.novelToc.push({ title: p.innerText.trim() || 'Bagian Baru', page: currentPageIdx
+            });
+        }
+
+            cPg += p.outerHTML; 
+            pc++; 
+            
+            if(pc >= 4 || i === pgs.length - 1) { 
+                this.readPages.push(cPg); 
+                cPg = ''; pc = 0; 
+                currentPageIdx++;
+        }
+    });
+
+        if(this.readPages.length > 0) {
+            const uData = window.ui.getUserDisplayData(w.authorUser);
+            
+            this.readPages[this.readPages.length - 1
+        ] += `<div class="mt-12 md:mt-16 pt-6 md:pt-8 border-t border-slate-200"><h4 class="text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-400 mb-3 md:mb-4">Tamat • Tentang Penulis</h4><div class="flex items-center gap-3 md:gap-4 bg-slate-50 p-3 md:p-4 rounded-xl border border-slate-100"><img src="${uData.av}" class="w-12 h-12 md:w-14 md:h-14 rounded-full border border-slate-200 shadow-sm shrink-0 avatar-bw ${uData.grayClass} object-cover"><div><p class="font-bold text-slate-800 text-sm md:text-lg">${uData.name || w.author
+        }</p><button onclick="window.ui.showAuthorProfile('${w.authorUser}')" class="text-xs md:text-sm text-indigo-600 font-semibold hover:underline">Lihat Profil & Bio</button></div></div></div>`;
+    } else { 
+            this.readPages.push('<p class="text-xs text-slate-400 italic">Data kosong.</p>');
+    }
+
+        this.readPages.forEach((pg, i) => { 
+            const div = document.createElement('div'); 
+            div.className = `reader-page ${i === 0 ? 'active' : ''
+        }`; 
+            div.id = `r-page-${i
+        }`; 
+            div.innerHTML = pg; 
+            c.appendChild(div);
+    });
+        
+        this.currentReadPage = 0; 
+        document.getElementById('read-modal').classList.remove('hidden'); 
+        document.getElementById('read-modal').classList.add('flex'); 
+        document.body.style.overflow = 'hidden'; 
+        
+        if(w.visibilitas === 'Premium') document.getElementById('ebook-watermark').classList.remove('hidden'); 
+        else document.getElementById('ebook-watermark').classList.add('hidden');
+        
+        this.updateReaderNav();
+        this.renderToC(); 
+        document.getElementById('reader-scroll-area').scrollTop = 0;
+},
+    
+    renderToC() {
+        const list = document.getElementById('toc-list');
+        if(this.novelToc.length === 0) {
+            list.innerHTML = `<p class="text-[10px] text-slate-400 italic">Tidak ada struktur bab terdeteksi.</p><div onclick="window.ui.goToPage(0)" class="toc-item active">Awal Cerita</div>`;
+    } else {
+            list.innerHTML = this.novelToc.map((item, idx) => `
+                <div onclick="window.ui.goToPage(${item.page})" class="toc-item" id="toc-item-${item.page}">
+                    <i class="fa-regular fa-file-lines text-slate-300"></i> ${item.title
+        }
+                </div>
+            `).join('');
+            this.highlightToc(0);
+    }
+},
+    
+    goToPage(pageIdx) {
+        if(pageIdx >= 0 && pageIdx < this.readPages.length) {
+            document.getElementById(`r-page-${this.currentReadPage
+        }`).classList.remove('active'); 
+            this.currentReadPage = pageIdx; 
+            document.getElementById(`r-page-${this.currentReadPage
+        }`).classList.add('active'); 
+            this.updateReaderNav(); 
+            document.getElementById('reader-scroll-area').scrollTop = 0;
+            
+            if(window.innerWidth < 768) this.toggleToc();
+    }
+},
+
+    highlightToc(pageIdx) {
+        document.querySelectorAll('.toc-item').forEach(el => el.classList.remove('active'));
+        
+        let closestPage = 0;
+        for(let i=0; i<this.novelToc.length; i++) {
+            if(this.novelToc[i
+        ].page <= pageIdx) closestPage = this.novelToc[i
+        ].page;
+    }
+        const activeItem = document.getElementById(`toc-item-${closestPage
+    }`);
+        if(activeItem) activeItem.classList.add('active');
+},
+
+    toggleToc() {
+        const sb = document.getElementById('reader-sidebar');
+        if(sb.classList.contains('hidden') || sb.classList.contains('translate-x-[
+        -100%
+    ]')) {
+            sb.classList.remove('hidden');
+            setTimeout(() => sb.classList.remove('translate-x-[
+            -100%
+        ]'),
+        10);
+    } else {
+            sb.classList.add('translate-x-[
+            -100%
+        ]');
+            setTimeout(() => sb.classList.add('hidden'),
+        300);
+    }
+},
+
+    changeReadPage(dir) { 
+        const t = this.readPages.length; 
+        const n = this.currentReadPage + dir; 
+        if(n >= 0 && n < t) { 
+            this.goToPage(n);
+    }
+},
+    
+    updateEditorToc() {
+        if(!this.quillInstance) return;
+        const headers = this.quillInstance.root.querySelectorAll('h1, h2');
+        const tocList = document.getElementById('editor-toc-list');
+        
+        if (headers.length === 0) {
+            tocList.innerHTML = '<div class="text-center p-4 mt-4"><div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-300"><i class="fa-solid fa-heading"></i></div><p class="text-[10px] text-slate-400 italic">Gunakan Heading (H1/H2) di editor teks untuk membuat navigasi bab otomatis.</p></div>';
+            return;
+    }
+        
+        let html = '';
+        headers.forEach((h, index) => {
+            const isH1 = h.tagName === 'H1';
+            const padding = isH1 ? '' : 'pl-5';
+            const icon = isH1 ? '<i class="fa-solid fa-bookmark text-indigo-500 mr-2 text-[10px]"></i>' : '<i class="fa-solid fa-angle-right text-slate-400 mr-2 text-[10px]"></i>';
+            const text = h.innerText.trim() || '(Kosong)';
+            const fontClass = isH1 ? 'font-bold text-slate-700' : 'font-medium text-slate-500';
+            
+            html += `
+                <div onclick="window.ui.scrollToEditorHeading(${index})" class="cursor-pointer hover:bg-indigo-50 hover:text-indigo-600 rounded-lg text-xs transition ${padding} px-3 py-2 flex items-center group">
+                    ${icon
+        } <span class="line-clamp-1 group-hover:text-indigo-600 ${fontClass}">${text
+        }</span>
+                </div>
+            `;
+    });
+        tocList.innerHTML = html;
+},
+    
+    scrollToEditorHeading(index) {
+        if(!this.quillInstance) return;
+        const headers = this.quillInstance.root.querySelectorAll('h1, h2');
+        const el = headers[index
+    ];
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start'
+        });
+            if(window.innerWidth < 768) {
+                this.toggleEditorToc();
+        }
+    }
+},
+
+    toggleEditorToc() {
+        const sb = document.getElementById('editor-sidebar');
+        if(sb.classList.contains('hidden') || sb.classList.contains('translate-x-[
+        -100%
+    ]')) {
+            sb.classList.remove('hidden');
+            sb.classList.add('flex');
+            setTimeout(() => sb.classList.remove('translate-x-[
+            -100%
+        ]'),
+        10);
+            this.updateEditorToc();
+    } else {
+            sb.classList.add('translate-x-[
+            -100%
+        ]');
+            setTimeout(() => {
+                sb.classList.add('hidden');
+                sb.classList.remove('flex');
+        },
+        300);
+    }
+},
+    
+    updateReaderNav() { 
+        const t = this.readPages.length; 
+        document.getElementById('read-prev-btn').classList.toggle('hidden', this.currentReadPage === 0); 
+        document.getElementById('read-next-btn').classList.toggle('hidden', this.currentReadPage === t - 1); 
+        const i = document.getElementById('read-page-info'); 
+        if(i) i.innerText = `Hal ${this.currentReadPage + 1
+    }/${t
+    }`; 
+        
+        this.highlightToc(this.currentReadPage);
+},
+    
+    closeReader() { 
+        document.getElementById('read-modal').classList.add('hidden'); 
+        document.getElementById('read-modal').classList.remove('flex'); 
+        document.body.style.overflow = 'auto'; 
+        document.getElementById('reader-sidebar').classList.add('translate-x-[
+        -100%
+    ]', 'hidden');
+},
+    
+    openStatsModal(id) { 
+        const w = appState.works.find(x => x.id === id); if(!w) return; 
+        this.currentChartData = w; this.currentChartType = 'weekly';
+        document.getElementById('stats-modal').classList.remove('hidden');
+        
+        const t = new Date(); document.getElementById('stats-date-info').innerText = "Data per: " + t.toLocaleDateString('id-ID',
+    { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+        this.switchChart('weekly');
+},
+    
+    switchChart(type) {
+        this.currentChartType = type;
+        if(type === 'weekly') { 
+            document.getElementById('btn-chart-week').classList.replace('text-slate-600', 'text-white'); 
+            document.getElementById('btn-chart-week').classList.replace('bg-white', 'bg-indigo-600'); 
+            document.getElementById('btn-chart-month').classList.replace('bg-indigo-600', 'bg-white'); 
+            document.getElementById('btn-chart-month').classList.replace('text-white', 'text-slate-600');
+    } else { 
+            document.getElementById('btn-chart-month').classList.replace('text-slate-600', 'text-white'); 
+            document.getElementById('btn-chart-month').classList.replace('bg-white', 'bg-indigo-600'); 
+            document.getElementById('btn-chart-week').classList.replace('bg-indigo-600', 'bg-white'); 
+            document.getElementById('btn-chart-week').classList.replace('text-white', 'text-slate-600');
+    }
+        
+        const ctx = document.getElementById('statsChart').getContext('2d'); 
+        if (this.chartInstance) this.chartInstance.destroy();
+        
+        let labels = []; let data = [];
+        if(type === 'weekly') { 
+            labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'
+        ]; 
+            data = [
+                this.currentChartData.wordStats['Sen'
+            ], this.currentChartData.wordStats['Sel'
+            ], 
+                this.currentChartData.wordStats['Rab'
+            ], this.currentChartData.wordStats['Kam'
+            ], 
+                this.currentChartData.wordStats['Jum'
+            ], this.currentChartData.wordStats['Sab'
+            ], 
+                this.currentChartData.wordStats['Min'
+            ]
+        ];
+    } else { 
+            const mStats = this.currentChartData.wordStats.monthly || {}; 
+            labels = Object.keys(mStats); 
+            data = Object.values(mStats); 
+            if(labels.length === 0) { labels = [
+                "Belum ada"
+            ]; data = [
+                0
+            ];
+        }
+    }
+        
+        this.chartInstance = new Chart(ctx,
+    { 
+            type: 'bar', 
+            data: { 
+                labels: labels, 
+                datasets: [
+                { label: 'Kata Ditulis', data: data, backgroundColor: '#4f46e5', borderRadius: 4
+                }
+            ]
+        }, 
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false, 
+                plugins: { legend: { display: false
+                }
+            }, 
+                scales: { 
+                    y: { grid: { color: 'rgba(0,
+                        0,
+                        0,
+                        0.05)'
+                    }, ticks: { color: '#64748b'
+                    }
+                }, 
+                    x: { grid: { display: false
+                    }, ticks: { color: '#64748b'
+                    }
+                }
+            }
+        }
+    });
+},
+    
+    closeStats() { document.getElementById('stats-modal').classList.add('hidden');
+},
+    
+    replyToComment(username) {
+        const input = document.getElementById('comment-input');
+        input.value = `@${username
+    } `;
+        input.focus();
+},
+
+    openCommentModal(type, id) {
+        appState.activeCommentContext = { type, id
+    };
+        this.renderComments();
+        const modal = document.getElementById('comment-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+},
+    
+    closeCommentModal() {
+        const modal = document.getElementById('comment-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.body.style.overflow = 'auto';
+        appState.activeCommentContext = { type: null, id: null
+    };
+},
+    
+    renderComments() {
+        const { type, id
+    } = appState.activeCommentContext;
+        if(!type || !id) return;
+        const arr = type === 'share' ? appState.shares : appState.works;
+        const item = arr.find(i => i.id === id);
+        const list = document.getElementById('comment-list');
+        const countBadge = document.getElementById('comment-count-badge');
+        
+        if(!item || !item.comments || item.comments.length === 0) {
+            list.innerHTML = '<div class="h-full flex flex-col items-center justify-center text-slate-400 opacity-50 pt-10"><i class="fa-regular fa-comments text-4xl mb-3"></i><p class="text-xs">Jadilah yang pertama berkomentar</p></div>';
+            countBadge.innerText = '0';
+            return;
+    }
+        
+        countBadge.innerText = item.comments.length;
+        const currentUser = appState.currentUser ? appState.currentUser.username : '';
+        const role = appState.currentUser ? appState.currentUser.role : '';
+        const jabatan = appState.currentUser ? appState.currentUser.jabatan : '';
+        
+        list.innerHTML = item.comments.map(c => {
+            const uData = window.ui.getUserDisplayData(c.authorUser, c.avatar);
+            const isOwner = currentUser === c.authorUser || currentUser === item.authorUser || role === 'dev' || jabatan === 'Pembimbing';
+            const delBtn = isOwner ? `<button onclick="window.appState.deleteComment(${c.id})" class="text-[9px] text-slate-300 hover:text-rose-500 transition ml-2"><i class="fa-solid fa-trash"></i></button>` : '';
+            
+            const replyBtn = `<button onclick="window.ui.replyToComment('${c.authorUser}')" class="text-[9px] text-slate-400 hover:text-indigo-600 transition ml-2 font-bold">Balas</button>`;
+            const formattedText = c.text.replace(/@([a-zA-Z0-9_.
+        ]+)/g, '<span class="text-indigo-600 font-bold bg-indigo-50 px-1 rounded mx-0.5">@$1</span>');
+
+            return `
+                <div class="flex gap-3 animate-[slideUpFade_0.3s_ease]">
+                    <img src="${uData.av}" onerror="this.src='photo 1.png'" class="w-8 h-8 md:w-10 md:h-10 rounded-full border border-slate-200 avatar-bw ${uData.grayClass} object-cover shadow-sm cursor-pointer shrink-0" onclick="window.ui.showAuthorProfile('${c.authorUser}')">
+                    <div class="bg-white p-3 md:p-4 rounded-2xl rounded-tl-none border border-slate-100 shadow-sm w-full relative">
+                        <div class="flex justify-between items-start mb-1">
+                            <div class="font-bold text-xs text-slate-800 hover:text-indigo-600 cursor-pointer transition" onclick="window.ui.showAuthorProfile('${c.authorUser}')">${uData.name || c.author
+        }</div>
+                            <div class="flex items-center"><span class="text-[9px] text-slate-400">${c.time
+        }</span>${replyBtn
+        }${delBtn
+        }</div>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">${formattedText
+        }</p>
+                    </div>
+                </div>
+            `;
+    }).join('');
+        
+        setTimeout(() => { list.scrollTop = list.scrollHeight;
+    },
+    10);
+},
+
+    loadPDF(url) { 
+        document.getElementById('pdf-placeholder').style.display = 'none'; 
+        const i = document.getElementById('pdf-viewer'); 
+        i.src = url; 
+        i.classList.remove('hidden');
+},
+
+    showPromoModal(adData) {
+        const overlay = document.getElementById('promo-overlay');
+        const box = document.getElementById('promo-box');
+        
+        document.getElementById('promo-title').innerText = adData.title || "Pengumuman!";
+        document.getElementById('promo-desc').innerText = adData.desc || adData.description || "";
+        
+        const imgEl = document.getElementById('promo-img');
+        if (adData.imageUrl && adData.imageUrl.trim() !== "") {
+            imgEl.src = adData.imageUrl;
+            imgEl.classList.remove('hidden');
+    } else if(adData.image) {
+            imgEl.src = adData.image;
+            imgEl.classList.remove('hidden');
+    } else {
+            imgEl.classList.add('hidden');
+    }
+
+        const lastSeenId = sessionStorage.getItem('aksara_promo_seen_id');
+        if (lastSeenId !== adData.id) {
+            overlay.classList.remove('hidden');
+            
+            setTimeout(() => {
+                overlay.classList.remove('opacity-0');
+                box.classList.remove('scale-90');
+                box.classList.add('scale-100');
+        },
+        20);
+    }
+        
+        this.updateBellIndicator();
+},
+    
+    closePromo() {
+        const overlay = document.getElementById('promo-overlay');
+        const box = document.getElementById('promo-box');
+        
+        overlay.classList.add('opacity-0');
+        box.classList.remove('scale-100');
+        box.classList.add('scale-90');
+        
+        setTimeout(() => {
+            overlay.classList.add('hidden');
+    },
+    300); 
+        
+        if (appState.activePromo) {
+            sessionStorage.setItem('aksara_promo_seen_id', appState.activePromo.id);
+    }
+},
+    
+    reopenPromo() {
+        if(appState.activePromo) {
+            sessionStorage.removeItem('aksara_promo_seen_id');
+            this.showPromoModal(appState.activePromo);
+    } else {
+            this.showToast('Saat ini tidak ada event aktif.');
+    }
+},
+    
+    updateBellIndicator() {
+        const bells = document.querySelectorAll('#bell-indicator');
+        bells.forEach(b => {
+            if(appState.activePromo) b.classList.remove('hidden');
+            else b.classList.add('hidden');
+    });
+}
+};
+
+window.appState = appState; 
+window.ui = ui;
+        
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        appState.init();
+} catch (err) {
+        console.error("Gagal menjalankan script:", err);
+}
+});

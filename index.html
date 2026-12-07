@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ruang Aksara — Sastrakreasi &amp; Literasi</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="antialiased relative text-slate-100">
+
+    <!-- Subtle Cozy Ambient Glows (Navy Blue & Warm Amber, No Neon Purple) -->
+    <div
+        class="fixed top-[-14%] left-[-8%] w-[40%] h-[40%] bg-sky-900/20 blur-[140px] rounded-full pointer-events-none z-[-1]">
+    </div>
+    <div
+        class="fixed bottom-[-12%] right-[-8%] w-[34%] h-[34%] bg-amber-600/10 blur-[140px] rounded-full pointer-events-none z-[-1]">
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL MASUK AKUN SEKOLAH (TANPA PENDAFTARAN ANGGOTA BARU)             -->
+    <!-- ===================================================================== -->
+    <div id="view-auth"
+        class="fixed inset-0 bg-[#050914]/82 backdrop-blur-md z-[120] hidden flex items-center justify-center p-4">
+        <div
+            class="glass-panel-solid p-7 md:p-9 rounded-3xl w-full max-w-md relative animate-[slideUpFade_0.3s_ease] accent-top-amber">
+            <button onclick="window.ui.closeAuth()"
+                class="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+            <div class="text-center mb-7">
+                <div
+                    class="w-16 h-16 bg-amber-500/12 text-amber-300 rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl shadow-lg border border-amber-400/25">
+                    <i class="fa-solid fa-feather-pointed"></i>
+                </div>
+                <span
+                    class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300/90 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
+                    Akses Akun Sekolah
+                </span>
+                <h2 id="auth-title" class="text-2xl font-extrabold text-white tracking-tight mt-3">Masuk ke Ruang Aksara
+                </h2>
+                <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                    Gunakan akun portal sekolahmu untuk langsung menulis, mengisi logbook, dan berinteraksi.
+                </p>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">NIS /
+                        Username Akun Sekolah</label>
+                    <input type="text" id="auth-user"
+                        onkeydown="if(event.key==='Enter') document.getElementById('auth-pass').focus()"
+                        class="w-full px-4 py-3 dark-input rounded-xl text-sm"
+                        placeholder="Masukkan NIS atau username sekolah">
+                </div>
+                <div>
+                    <label
+                        class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Password</label>
+                    <div class="relative">
+                        <input type="password" id="auth-pass" placeholder="••••••••"
+                            onkeydown="if(event.key==='Enter') window.appState.handleAuth()"
+                            class="w-full px-4 py-3 dark-input rounded-xl text-sm pr-12">
+                        <button type="button" onclick="window.ui.togglePassword('auth-pass')"
+                            class="absolute right-4 top-3.5 text-slate-400 hover:text-amber-300 transition"><i
+                                class="fa-solid fa-eye" id="icon-auth-pass"></i></button>
+                    </div>
+                </div>
+                <button id="auth-btn" onclick="window.appState.handleAuth()"
+                    class="w-full btn-edu-gold py-3.5 rounded-xl font-extrabold text-sm mt-2 tracking-wide flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> Masuk dengan Akun Sekolah
+                </button>
+            </div>
+            <div class="mt-5 pt-4 border-t border-white/10 text-center text-[11px] text-slate-400 leading-relaxed">
+                <i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i>
+                Terintegrasi otomatis (SSO) saat dibuka dari portal sekolah.
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL CROPPER FOTO PROFIL                                             -->
+    <!-- ===================================================================== -->
+    <div id="cropper-modal"
+        class="fixed inset-0 bg-[#050914]/85 backdrop-blur-md z-[130] hidden flex-col items-center justify-center p-4">
+        <div class="glass-panel-solid p-5 md:p-6 rounded-3xl w-full max-w-lg shadow-2xl relative">
+            <h3 class="font-bold text-white mb-4 text-center flex items-center justify-center gap-2">
+                <i class="fa-solid fa-crop-simple text-amber-400"></i> Sesuaikan Foto Profil
+            </h3>
+            <div class="img-container bg-slate-950 rounded-2xl overflow-hidden mb-5 border border-slate-700/60">
+                <img id="cropper-image" src="" alt="Picture" class="block max-w-full">
+            </div>
+            <div class="flex justify-between gap-3">
+                <button onclick="window.ui.closeCropper()"
+                    class="w-1/2 bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 py-3 rounded-xl font-bold transition text-sm">Batal</button>
+                <button onclick="window.ui.saveCrop()" class="w-1/2 btn-edu-gold py-3 rounded-xl font-bold text-sm"><i
+                        class="fa-solid fa-check mr-2"></i>Simpan Potongan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN APP CONTAINER                                                    -->
+    <!-- ===================================================================== -->
+    <div id="view-app" class="min-h-screen flex flex-col relative z-10">
+
+        <!-- DESKTOP TOP NAVBAR (Clean Logo & Menu tanpa Tentang & tanpa badge EduPortfolio) -->
+        <nav class="sticky top-0 z-40 bg-[#0b101b]/95 backdrop-blur-xl border-b border-white/10 hidden md:block">
+            <div class="max-w-7xl mx-auto px-4 lg:px-6 h-16 flex justify-between items-center gap-4">
+                <div class="flex items-center gap-3 cursor-pointer shrink-0 group"
+                    onclick="window.ui.navigate('beranda'); window.ui.closeReader();">
+                    <img src="logo 1.png" alt="Logo Aksara"
+                        class="w-9 h-9 rounded-xl object-cover shadow-md border border-white/15 group-hover:border-amber-400/50 transition"
+                        onerror="this.outerHTML='<div class=\'w-9 h-9 bg-slate-800 text-amber-300 border border-amber-400/30 rounded-xl flex items-center justify-center shadow-md\'><i class=\'fa-solid fa-feather\'></i></div>'">
+                    <div class="leading-tight">
+                        <div class="font-extrabold text-base tracking-tight text-white">Ruang Aksara</div>
+                        <div class="text-[10px] text-slate-400 font-medium">Sastrakreasi &amp; Literasi</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-1">
+                    <button id="nav-btn-beranda" onclick="window.ui.navigate('beranda')"
+                        class="nav-link-btn px-4 py-2 rounded-xl text-xs lg:text-sm font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-house text-xs"></i><span>Beranda</span>
+                    </button>
+                    <button id="nav-btn-karya" onclick="window.appState.requireAuth(() => window.ui.navigate('karya'))"
+                        class="nav-link-btn px-4 py-2 rounded-xl text-xs lg:text-sm font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-pen-nib text-xs"></i><span>Karya Saya</span>
+                    </button>
+                    <button id="nav-btn-logbook"
+                        onclick="window.appState.requireAuth(() => window.ui.navigate('logbook'))"
+                        class="nav-link-btn px-4 py-2 rounded-xl text-xs lg:text-sm font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-book-journal-whills text-xs text-amber-300"></i><span>Logbook</span>
+                    </button>
+                    <button id="nav-btn-perpus" onclick="window.ui.navigate('perpus')"
+                        class="nav-link-btn px-4 py-2 rounded-xl text-xs lg:text-sm font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-book-open-reader text-xs"></i><span>Perpus</span>
+                    </button>
+                    <button id="nav-btn-tersimpan"
+                        onclick="window.appState.requireAuth(() => window.ui.navigate('tersimpan'))"
+                        class="nav-link-btn px-4 py-2 rounded-xl text-xs lg:text-sm font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-bookmark text-xs"></i><span>Tersimpan</span>
+                    </button>
+                </div>
+
+                <div id="nav-user-area-desktop" class="flex items-center gap-2 shrink-0"></div>
+            </div>
+        </nav>
+
+        <!-- MOBILE TOP NAVBAR -->
+        <nav
+            class="sticky top-0 z-40 bg-[#0b101b]/95 backdrop-blur-xl border-b border-white/10 md:hidden flex justify-between items-center px-4 h-16">
+            <div class="flex items-center gap-2.5 cursor-pointer"
+                onclick="window.ui.navigate('beranda'); window.ui.closeReader();">
+                <img src="logo 1.png" alt="Logo Aksara"
+                    class="w-8 h-8 rounded-xl object-cover shadow-md border border-white/15"
+                    onerror="this.outerHTML='<div class=\'w-8 h-8 bg-slate-800 text-amber-300 border border-amber-400/30 rounded-xl flex items-center justify-center shadow-md\'><i class=\'fa-solid fa-feather\'></i></div>'">
+                <div class="leading-tight">
+                    <span class="font-extrabold text-sm tracking-tight text-white block">Ruang Aksara</span>
+                    <span class="text-[9px] text-slate-400 font-medium block">Sastrakreasi &amp; Literasi</span>
+                </div>
+            </div>
+            <div id="nav-user-area-mobile" class="flex items-center gap-1.5"></div>
+        </nav>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="flex-grow max-w-7xl mx-auto w-full p-4 md:p-6 mobile-pb relative z-10">
+
+            <!-- =============================================================== -->
+            <!-- SECTION 1: BERANDA                                              -->
+            <!-- =============================================================== -->
+            <section id="sec-beranda" class="view-section active space-y-6">
+                <!-- Cozy EduPortfolio Hero Banner -->
+                <div
+                    class="relative overflow-hidden rounded-3xl glass-panel edu-grid-bg p-6 md:p-10 flex flex-col lg:flex-row items-center justify-between gap-8 reveal">
+                    <div
+                        class="absolute top-0 right-0 w-72 h-72 bg-sky-500/10 blur-[95px] rounded-full pointer-events-none">
+                    </div>
+                    <div class="relative z-10 max-w-2xl text-center lg:text-left w-full">
+                        <div
+                            class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 mb-4">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                            <span id="hero-date-label"
+                                class="text-[11px] font-semibold text-slate-300 tracking-wide">Ruang Aksara •
+                                Sastrakreasi</span>
+                        </div>
+                        <h1 class="text-3xl md:text-5xl font-extrabold mb-3 text-white leading-tight tracking-tight">
+                            Eksplorasi <span class="text-gradient-gold">Imajinasi</span> &amp; <span
+                                class="text-gradient">Literasi</span>
+                        </h1>
+                        <p id="hero-welcome-sub"
+                            class="text-slate-300 text-xs md:text-sm mb-6 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                            Ruang menulis yang tenang dan nyaman. Susun Prolog &amp; Bab, catat Logbook harian bersama
+                            Guru Pendamping, terbitkan karya terbaikmu, dan akses perpustakaan digital.
+                        </p>
+                        <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3">
+                            <button onclick="window.appState.requireAuth(() => window.ui.navigate('karya'))"
+                                class="btn-edu-gold px-6 py-3 rounded-xl text-xs md:text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-pen-nib"></i> Mulai Menulis
+                            </button>
+                            <button onclick="window.appState.requireAuth(() => window.ui.navigate('logbook'))"
+                                class="bg-white/5 hover:bg-white/10 text-white border border-white/15 px-5 py-3 rounded-xl font-bold text-xs md:text-sm transition flex items-center gap-2">
+                                <i class="fa-solid fa-book-journal-whills text-amber-300"></i> Logbook &amp; Outline
+                            </button>
+                            <button onclick="window.ui.navigate('perpus')"
+                                class="bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 border border-sky-400/20 px-5 py-3 rounded-xl font-bold text-xs md:text-sm transition flex items-center gap-2">
+                                <i class="fa-solid fa-book-atlas text-sky-300"></i> Perpus PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Quick Action Tiles -->
+                    <div class="w-full lg:w-[360px] space-y-2.5 relative z-10 shrink-0">
+                        <div onclick="window.appState.requireAuth(() => window.ui.navigate('logbook'))"
+                            class="glass-subcard p-3.5 rounded-2xl flex items-center justify-between cursor-pointer group">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-amber-400/12 border border-amber-400/25 text-amber-300 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-clipboard-check"></i>
+                                </div>
+                                <div>
+                                    <div class="text-xs font-bold text-white group-hover:text-amber-300 transition">
+                                        Logbook Harian</div>
+                                    <div id="hero-logbook-status" class="text-[11px] text-slate-400">Catat progres kata
+                                        &amp; kendala</div>
+                                </div>
+                            </div>
+                            <i
+                                class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-amber-300 group-hover:translate-x-0.5 transition"></i>
+                        </div>
+                        <div onclick="window.appState.requireAuth(() => window.ui.navigate('karya'))"
+                            class="glass-subcard p-3.5 rounded-2xl flex items-center justify-between cursor-pointer group">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-sky-500/12 border border-sky-400/25 text-sky-300 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-layer-group"></i>
+                                </div>
+                                <div>
+                                    <div class="text-xs font-bold text-white group-hover:text-sky-300 transition">Studio
+                                        Prolog &amp; Bab</div>
+                                    <div class="text-[11px] text-slate-400">Editor A4, impor .docx &amp; auto-save</div>
+                                </div>
+                            </div>
+                            <i
+                                class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-sky-300 group-hover:translate-x-0.5 transition"></i>
+                        </div>
+                        <div onclick="window.ui.toggleNotificationPanel()"
+                            class="glass-subcard p-3.5 rounded-2xl flex items-center justify-between cursor-pointer group">
+                            <div class="flex items-center gap-3">
+                                <div
+                                    class="w-10 h-10 rounded-xl bg-emerald-500/12 border border-emerald-400/25 text-emerald-300 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-bell"></i>
+                                </div>
+                                <div>
+                                    <div class="text-xs font-bold text-white group-hover:text-emerald-300 transition">
+                                        Pusat Notifikasi</div>
+                                    <div id="hero-notif-summary" class="text-[11px] text-slate-400">Like, komentar &amp;
+                                        saran pendamping</div>
+                                </div>
+                            </div>
+                            <i
+                                class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-emerald-300 group-hover:translate-x-0.5 transition"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 KOTAK STATISTIK INTERAKTIF HOVER + LEADERBOARD -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 md:gap-4 reveal">
+                    <!-- Kotak 1 (Hijau / Emerald): Total Karya -->
+                    <div class="stat-card stat-card-emerald rounded-2xl p-4 md:p-5 flex flex-col justify-between">
+                        <div class="relative z-10 flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
+                                <span
+                                    class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/25 text-emerald-400 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-book"></i>
+                                </span>
+                                Total Karya
+                            </div>
+                            <span
+                                class="text-[9px] font-bold uppercase tracking-wider text-emerald-400/80">Katalog</span>
+                        </div>
+                        <div class="relative z-10">
+                            <div id="metric-total-works"
+                                class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">0</div>
+                            <div id="metric-total-works-sub"
+                                class="text-[11px] text-emerald-400 font-medium mt-1 truncate">Karya aktif &amp;
+                                publikasi</div>
+                        </div>
+                    </div>
+
+                    <!-- Kotak 2 (Biru / Cyan): Kata Terbanyak Minggu Ini -->
+                    <div id="stat-card-top-words"
+                        class="stat-card stat-card-cyan rounded-2xl p-4 md:p-5 flex flex-col justify-between">
+                        <div class="relative z-10 flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
+                                <span
+                                    class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/25 text-sky-400 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-feather-pointed"></i>
+                                </span>
+                                Kata Terbanyak Minggu Ini
+                            </div>
+                        </div>
+                        <div class="relative z-10">
+                            <div id="metric-top-words-val"
+                                class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">0 <span
+                                    class="text-sm font-semibold text-slate-400">kata</span></div>
+                            <div id="metric-top-words-user"
+                                class="text-[11px] text-sky-300 font-semibold mt-1 truncate">Belum ada catatan minggu
+                                ini</div>
+                        </div>
+                    </div>
+
+                    <!-- Kotak 3 (Ungu Lembut / Indigo): Top Sharing Feed -->
+                    <div id="stat-card-top-share"
+                        class="stat-card stat-card-indigo rounded-2xl p-4 md:p-5 flex flex-col justify-between">
+                        <div class="relative z-10 flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
+                                <span
+                                    class="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-comments"></i>
+                                </span>
+                                Top Sharing Feed
+                            </div>
+                        </div>
+                        <div class="relative z-10">
+                            <div id="metric-top-share-val"
+                                class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">0 <span
+                                    class="text-sm font-semibold text-slate-400">post</span></div>
+                            <div id="metric-top-share-user"
+                                class="text-[11px] text-indigo-300 font-semibold mt-1 truncate">Belum ada postingan feed
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kotak 4 (Kuning / Amber): Penulis Paling Aktif -->
+                    <div id="stat-card-top-active"
+                        class="stat-card stat-card-amber rounded-2xl p-4 md:p-5 flex flex-col justify-between">
+                        <div class="relative z-10 flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
+                                <span
+                                    class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-400/25 text-amber-300 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-trophy"></i>
+                                </span>
+                                Penulis Paling Aktif
+                            </div>
+                        </div>
+                        <div class="relative z-10">
+                            <div id="metric-top-active-name"
+                                class="text-xl md:text-2xl font-extrabold text-white tracking-tight truncate">—</div>
+                            <div id="metric-top-active-sub"
+                                class="text-[11px] text-amber-300 font-semibold mt-1 truncate">Gabungan karya, logbook
+                                &amp; feed</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Feed + Works + Recommendations -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-8 space-y-6">
+                        <!-- Sharing Pemikiran Composer -->
+                        <div class="glass-panel p-5 md:p-6 rounded-3xl reveal">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold text-white text-sm md:text-base flex items-center gap-2">
+                                    <i class="fa-solid fa-comment-dots text-sky-400"></i> Sharing Pemikiran
+                                </h3>
+                                <span id="share-quota-badge"
+                                    class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/5 text-slate-300 border border-white/10">
+                                    Limit harian: 3/hari
+                                </span>
+                            </div>
+                            <div class="flex flex-col gap-3">
+                                <div class="flex gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-slate-800 border border-white/15 flex items-center justify-center font-bold text-slate-300 shrink-0 overflow-hidden"
+                                        id="share-input-avatar-container"><i class="fa-solid fa-user"></i></div>
+                                    <input type="text" id="share-input"
+                                        onkeydown="if(event.key==='Enter') window.appState.requireAuth(() => window.appState.postShare())"
+                                        class="flex-grow dark-input rounded-xl px-4 py-2.5 text-sm"
+                                        placeholder="Tulis kutipan, progres bab, atau ide cerita hari ini...">
+                                </div>
+                                <div class="flex justify-between items-center pl-12 pr-1">
+                                    <label
+                                        class="cursor-pointer text-slate-300 hover:text-amber-300 transition flex items-center gap-2 text-xs font-semibold bg-white/5 hover:bg-white/10 px-3.5 py-2 rounded-xl border border-white/10">
+                                        <i class="fa-solid fa-image text-sky-400"></i> <span
+                                            class="hidden sm:inline">Lampiran Gambar</span>
+                                        <input type="file" id="share-image-input" accept="image/*" class="hidden"
+                                            onchange="window.ui.handleShareImageSelect(event)">
+                                    </label>
+                                    <button onclick="window.appState.requireAuth(() => window.appState.postShare())"
+                                        class="btn-edu-gold px-5 py-2 rounded-xl text-xs font-extrabold">
+                                        <i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim
+                                    </button>
+                                </div>
+                                <div id="share-image-preview-container" class="hidden pl-12 pt-1">
+                                    <div class="relative inline-block">
+                                        <img id="share-image-preview" src=""
+                                            class="h-24 rounded-xl border border-white/20 shadow-md object-cover">
+                                        <button onclick="window.ui.removeShareImage()"
+                                            class="absolute -top-2 -right-2 bg-rose-500 text-white w-6 h-6 rounded-full text-xs flex items-center justify-center shadow-md hover:bg-rose-600 transition">
+                                            <i class="fa-solid fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="sharing-feed" class="space-y-4"></div>
+
+                        <!-- Karya Terbaru Header + Filter -->
+                        <div
+                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3 mt-8 reveal">
+                            <div>
+                                <h3 class="font-extrabold text-lg md:text-xl text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-book-open text-amber-400 text-base"></i> Karya Terbaru
+                                </h3>
+                                <p class="text-[11px] text-slate-400">Klik kartu untuk membuka detail novel &amp; daftar
+                                    bab, atau klik BACA langsung.</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="relative">
+                                    <i
+                                        class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-[11px]"></i>
+                                    <input type="text" id="home-work-search" placeholder="Cari judul..."
+                                        onkeyup="window.ui.renderWorks()"
+                                        class="dark-input pl-8 pr-3 py-1.5 rounded-xl text-xs w-36 sm:w-44">
+                                </div>
+                                <select id="home-work-genre" onchange="window.ui.renderWorks()"
+                                    class="dark-input px-2.5 py-1.5 rounded-xl text-xs font-semibold">
+                                    <option value="">Semua Genre</option>
+                                    <option>Fiksi Remaja</option>
+                                    <option>Misteri / Sci-Fi</option>
+                                    <option>Sastra / Puisi</option>
+                                    <option>Fantasi</option>
+                                    <option>Horor</option>
+                                    <option>Non-Fiksi / Esai</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="public-works-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                    </div>
+
+                    <!-- Right Sidebar -->
+                    <div class="lg:col-span-4 space-y-6">
+                        <div class="glass-panel p-5 md:p-6 rounded-3xl sticky top-24 space-y-5 reveal">
+                            <div>
+                                <h3
+                                    class="font-bold text-white mb-1.5 pb-2.5 border-b border-white/10 flex items-center gap-2 text-sm md:text-base">
+                                    <i class="fa-solid fa-book-bookmark text-amber-400"></i> Rekomendasi Bacaan
+                                </h3>
+                                <p class="text-[11px] text-slate-400 mb-3.5">Pilihan redaksi &amp; modul referensi PDF.
+                                </p>
+                                <div class="space-y-3" id="home-recommendation-list"></div>
+                                <button onclick="window.ui.navigate('perpus')"
+                                    class="w-full text-center text-xs font-bold text-amber-300 hover:text-amber-200 pt-4 transition">
+                                    Lihat Semua Buku di Perpus &rarr;
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- SECTION 2: KARYA SAYA                                           -->
+            <!-- =============================================================== -->
+            <section id="sec-karya" class="view-section">
+                <div id="karya-grid-view" class="reveal space-y-6">
+                    <div
+                        class="glass-panel rounded-3xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 accent-top-amber">
+                        <div>
+                            <span
+                                class="text-[10px] font-bold uppercase tracking-widest text-amber-300 bg-amber-400/12 border border-amber-400/25 px-2.5 py-1 rounded-full">Studio
+                                Penulis</span>
+                            <h2 class="text-2xl font-extrabold text-white tracking-tight mt-2">Karya Pribadi</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">Kelola novel, Prolog &amp; Bab, cover kustom, serta
+                                visibilitas publik, privat, maupun premium.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2.5 w-full md:w-auto">
+                            <button onclick="window.ui.navigate('logbook')"
+                                class="flex-1 md:flex-none bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 px-4 py-3 rounded-xl font-bold transition flex items-center justify-center gap-2 text-xs md:text-sm">
+                                <i class="fa-solid fa-book-journal-whills text-amber-300"></i> Logbook &amp; Outline
+                            </button>
+                            <button onclick="window.ui.showMetadataForm()"
+                                class="flex-1 md:flex-none btn-edu-gold px-5 py-3 rounded-xl font-extrabold flex items-center justify-center gap-2 text-xs md:text-sm">
+                                <i class="fa-solid fa-folder-plus"></i> Buat Karya Baru
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="my-works-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+
+                    <div class="mt-10 mb-4 border-b border-white/10 pb-2.5">
+                        <h3 class="text-lg font-extrabold text-white tracking-tight flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-sky-400 text-sm"></i> Riwayat Sharing
+                        </h3>
+                        <p class="text-xs text-slate-400">Postingan yang pernah kamu bagikan di beranda.</p>
+                    </div>
+                    <div id="my-shares-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+
+                <!-- FORM BUAT / EDIT KARYA + UPLOAD COVER NOVEL -->
+                <div id="karya-meta-view" class="hidden max-w-3xl mx-auto reveal">
+                    <button onclick="window.ui.showKaryaGrid()"
+                        class="text-slate-300 hover:text-white mb-4 font-semibold text-xs transition bg-white/5 hover:bg-white/10 px-4 py-2 rounded-xl border border-white/10 inline-flex items-center gap-2">
+                        <i class="fa-solid fa-arrow-left"></i> Kembali ke Karya Saya
+                    </button>
+                    <div class="glass-panel p-6 md:p-8 rounded-3xl accent-top-amber">
+                        <div class="mb-6 pb-4 border-b border-white/10">
+                            <span
+                                class="bg-amber-400/15 text-amber-300 border border-amber-400/25 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2 inline-block">
+                                Form Identitas Karya
+                            </span>
+                            <h2 id="meta-form-heading" class="text-xl md:text-2xl font-extrabold text-white">Detail,
+                                Cover &amp; Metadata Cerita</h2>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                            <!-- Left: Upload Cover Novel dengan Live Preview -->
+                            <div class="md:col-span-4 flex flex-col items-center">
+                                <label
+                                    class="block text-[11px] uppercase tracking-wider font-bold text-slate-400 mb-2 w-full text-center md:text-left">Cover
+                                    Novel (Opsional)</label>
+                                <div id="meta-cover-preview-box"
+                                    class="w-40 md:w-full max-w-[200px] aspect-[2/3] rounded-2xl overflow-hidden border border-white/15 shadow-xl mb-3 relative bg-slate-900">
+                                </div>
+                                <input type="file" id="meta-cover-file" accept="image/*" class="hidden"
+                                    onchange="window.ui.handleMetaCoverUpload(event)">
+                                <div class="flex gap-2 w-full max-w-[200px]">
+                                    <button type="button" onclick="document.getElementById('meta-cover-file').click()"
+                                        class="flex-1 bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 py-2 px-3 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5">
+                                        <i class="fa-solid fa-cloud-arrow-up text-amber-300"></i> Upload Cover
+                                    </button>
+                                    <button type="button" id="btn-remove-meta-cover"
+                                        onclick="window.ui.clearMetaCover()"
+                                        class="hidden bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 py-2 px-2.5 rounded-xl text-[11px] font-bold transition"
+                                        title="Hapus cover kustom (pakai default estetik)">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                                <p class="text-[10px] text-slate-400 text-center mt-2 leading-snug">
+                                    Otomatis dikompresi agar cepat &amp; aman. Kosongkan untuk sampul tipografi estetik.
+                                </p>
+                            </div>
+
+                            <!-- Right: Metadata Inputs -->
+                            <div class="md:col-span-8 space-y-4">
+                                <div>
+                                    <label
+                                        class="block text-[11px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">Judul
+                                        Cerita</label>
+                                    <input type="text" id="meta-judul" oninput="window.ui.refreshMetaCoverPreview()"
+                                        placeholder="Masukkan judul novel atau karyamu..."
+                                        class="w-full px-4 py-3 dark-input rounded-xl text-sm font-semibold">
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3" id="grid-pengaturan">
+                                    <div>
+                                        <label
+                                            class="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">Genre</label>
+                                        <select id="meta-genre" onchange="window.ui.refreshMetaCoverPreview()"
+                                            class="w-full px-3 py-2.5 dark-input rounded-xl text-xs font-semibold">
+                                            <option>Fiksi Remaja</option>
+                                            <option>Misteri / Sci-Fi</option>
+                                            <option>Sastra / Puisi</option>
+                                            <option>Fantasi</option>
+                                            <option>Horor</option>
+                                            <option>Non-Fiksi / Esai</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">Status</label>
+                                        <select id="meta-status"
+                                            class="w-full px-3 py-2.5 dark-input rounded-xl text-xs font-semibold">
+                                            <option>On-going</option>
+                                            <option>Completed</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">Akses
+                                            / Visibilitas</label>
+                                        <select id="meta-visibilitas" onchange="window.ui.togglePriceInput()"
+                                            class="w-full px-3 py-2.5 dark-input rounded-xl text-xs font-semibold">
+                                            <option value="Publik">Publik</option>
+                                            <option value="Privat">Privat</option>
+                                            <option value="Premium">Premium</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">Target
+                                            Kata Harian</label>
+                                        <input type="number" id="meta-daily-target" value="500" min="50" step="50"
+                                            class="w-full px-3 py-2.5 dark-input rounded-xl text-xs font-bold">
+                                    </div>
+                                    <div class="col-span-2 hidden" id="meta-harga-container">
+                                        <label
+                                            class="block text-[10px] uppercase tracking-wider font-bold text-amber-300 mb-1">Harga
+                                            Akses Premium (Rp)</label>
+                                        <input type="number" id="meta-harga" placeholder="Contoh: 15000"
+                                            class="w-full px-3 py-2.5 dark-input rounded-xl text-xs font-bold border-amber-400/40">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label
+                                        class="block text-[11px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">Sinopsis
+                                        Singkat</label>
+                                    <textarea id="meta-sinopsis" rows="3"
+                                        placeholder="Tulis sinopsis yang memikat pembaca..."
+                                        class="w-full px-4 py-3 dark-input rounded-xl resize-none text-sm"></textarea>
+                                </div>
+
+                                <!-- Impor MS Word -->
+                                <div class="p-4 bg-slate-900/70 border border-white/10 rounded-2xl">
+                                    <label class="block text-xs md:text-sm font-bold text-slate-200 mb-1.5">
+                                        <i class="fa-solid fa-file-word mr-2 text-sky-400"></i>Impor dari MS Word
+                                        (.docx)
+                                    </label>
+                                    <p class="text-[11px] text-slate-400 mb-3">Opsional. Pilih mode Replace untuk
+                                        mengganti isi bab aktif, atau Append untuk menyambung di bawah.</p>
+                                    <div class="flex flex-col sm:flex-row gap-2 mb-3">
+                                        <label
+                                            class="flex-1 flex items-center text-[11px] font-semibold text-slate-200 cursor-pointer p-2.5 rounded-xl bg-white/5 border border-white/10 hover:border-amber-400/35 transition">
+                                            <input type="radio" name="upload_mode" value="replace" checked
+                                                class="mr-2 accent-amber-400 w-4 h-4">
+                                            Ganti Semua Isi (Replace)
+                                        </label>
+                                        <label
+                                            class="flex-1 flex items-center text-[11px] font-semibold text-slate-200 cursor-pointer p-2.5 rounded-xl bg-white/5 border border-white/10 hover:border-amber-400/35 transition">
+                                            <input type="radio" name="upload_mode" value="append"
+                                                class="mr-2 accent-amber-400 w-4 h-4">
+                                            Sambung di Bawah (Append)
+                                        </label>
+                                    </div>
+                                    <input type="file" id="word-upload" accept=".docx"
+                                        class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:font-bold file:bg-slate-700 file:text-white hover:file:bg-slate-600 transition cursor-pointer">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-7 pt-5 border-t border-white/10 flex flex-col sm:flex-row justify-end gap-3">
+                            <button onclick="window.ui.saveMetadataOnly()"
+                                class="w-full sm:w-auto bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 px-5 py-3.5 rounded-xl font-bold transition flex justify-center items-center gap-2 text-xs md:text-sm">
+                                <i class="fa-solid fa-floppy-disk text-sky-400"></i> Simpan Info Karya
+                            </button>
+                            <button onclick="window.ui.processAndOpenEditor()"
+                                class="w-full sm:w-auto btn-edu-gold px-6 py-3.5 rounded-xl font-extrabold flex justify-center items-center gap-2 text-xs md:text-sm">
+                                Buka Kertas Menulis <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- SECTION 3: LOGBOOK HARIAN, KENDALA & OUTLINE (LOG LINE)         -->
+            <!-- =============================================================== -->
+            <section id="sec-logbook" class="view-section space-y-6">
+                <!-- Mentor Switcher Banner (Hanya untuk Pembimbing & Dev) -->
+                <div id="mentor-mode-bar"
+                    class="hidden glass-panel rounded-2xl p-4 border-amber-400/30 bg-amber-500/5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-chalkboard-user text-lg"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-extrabold text-amber-300 uppercase tracking-wider">Mode
+                                Pendampingan Guru / Developer</div>
+                            <div class="text-[11px] text-slate-300">Pilih karya siswa mana saja untuk memantau Logbook,
+                                membaca Outline/Naskah, dan memberi saran langsung.</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="mentor-work-selector" onchange="window.ui.selectLogbookWork(this.value)"
+                            class="dark-input px-3.5 py-2.5 rounded-xl text-xs font-semibold min-w-[240px]">
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Active Work Hero Summary Card -->
+                <div id="logbook-hero-card"
+                    class="glass-panel edu-grid-bg rounded-3xl p-5 md:p-7 accent-top-amber reveal">
+                </div>
+
+                <!-- 2-Column Interactive Workspace -->
+                <div id="logbook-workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- LEFT COLUMN: Form Logbook Harian + Riwayat Logbook -->
+                    <div class="lg:col-span-7 space-y-6">
+                        <!-- Form Logbook Harian -->
+                        <div class="glass-panel rounded-3xl p-5 md:p-6 accent-top-emerald">
+                            <div
+                                class="flex flex-wrap justify-between items-center gap-2 mb-5 pb-3 border-b border-white/10">
+                                <h3 class="font-extrabold text-white text-base flex items-center gap-2">
+                                    <span
+                                        class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/25 text-emerald-400 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </span>
+                                    Logbook Harian
+                                </h3>
+                                <span id="logbook-today-badge"
+                                    class="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/25">
+                                    Hari ini belum diisi
+                                </span>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label
+                                        class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Pilihan
+                                        Karya</label>
+                                    <select id="logbook-work-select" onchange="window.ui.selectLogbookWork(this.value)"
+                                        class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm font-semibold">
+                                    </select>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label
+                                            class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tanggal</label>
+                                        <input type="date" id="logbook-date"
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm">
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between items-center mb-1.5">
+                                            <label
+                                                class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Kata
+                                                Hari Ini</label>
+                                            <button type="button" onclick="window.ui.autofillLogbookWords()"
+                                                class="text-[10px] font-bold text-sky-400 hover:text-sky-300 transition"
+                                                title="Ambil dari total kata naskah">
+                                                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto
+                                            </button>
+                                        </div>
+                                        <input type="number" id="logbook-words" min="0" placeholder="mis. 850"
+                                            oninput="window.ui.updateLogbookProgressPreview()"
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm font-bold">
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Target
+                                            Kata</label>
+                                        <input type="number" id="logbook-target" min="50" step="50" value="500"
+                                            oninput="window.ui.updateLogbookProgressPreview()"
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm font-bold">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label
+                                            class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                                            Hambatan / Kendala Hari Ini <span
+                                                class="text-slate-500 font-normal normal-case">(opsional)</span>
+                                        </label>
+                                        <textarea id="logbook-obstacle" rows="3"
+                                            placeholder="Apa yang menyulitkanmu menulis hari ini? (mis. writer's block di adegan klimaks)"
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl text-xs md:text-sm resize-none"></textarea>
+                                        <button type="button" onclick="window.ui.fillNoObstacle()"
+                                            class="mt-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-emerald-500/15 text-slate-300 hover:text-emerald-300 border border-white/10 hover:border-emerald-400/30 text-[11px] font-bold transition inline-flex items-center gap-1.5">
+                                            <i class="fa-solid fa-circle-check text-emerald-400"></i> Tidak ada hambatan
+                                        </button>
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                                            Tindak Lanjut Hambatan Sebelumnya
+                                        </label>
+                                        <textarea id="logbook-followup" rows="3"
+                                            placeholder="mis. Sudah membuat peta alur bab 4, jadi adegannya lebih jelas."
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl text-xs md:text-sm resize-none"></textarea>
+                                        <p class="text-[10px] text-slate-500 mt-2">Guru pendamping dapat memantau dan
+                                            memberi saran langsung.</p>
+                                    </div>
+                                </div>
+
+                                <div class="pt-2 flex items-center justify-between gap-3">
+                                    <button onclick="window.appState.saveLogbookEntry()"
+                                        class="btn-edu-gold px-6 py-3 rounded-xl text-xs md:text-sm font-extrabold flex items-center gap-2">
+                                        <i class="fa-solid fa-check"></i> Simpan Logbook
+                                    </button>
+                                    <span id="logbook-word-preview"
+                                        class="text-[11px] text-slate-400 hidden sm:inline">Target harian: 500
+                                        kata</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Riwayat Logbook -->
+                        <div class="glass-panel rounded-3xl p-5 md:p-6 accent-top-cyan">
+                            <div
+                                class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-white/10">
+                                <h3 class="font-extrabold text-white text-base flex items-center gap-2">
+                                    <span
+                                        class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/25 text-sky-400 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-clock-rotate-left"></i>
+                                    </span>
+                                    Riwayat Logbook
+                                </h3>
+                                <div class="flex items-center gap-2">
+                                    <select id="logbook-history-filter" onchange="window.ui.renderLogbookHistory()"
+                                        class="dark-input px-2.5 py-1 rounded-lg text-[11px] font-semibold">
+                                        <option value="active">Karya Ini</option>
+                                        <option value="all">Semua Karya</option>
+                                    </select>
+                                    <span id="logbook-history-count"
+                                        class="text-[11px] font-bold text-slate-300 bg-white/5 border border-white/10 px-2.5 py-1 rounded-full">0
+                                        catatan</span>
+                                </div>
+                            </div>
+                            <div id="logbook-history-list" class="space-y-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN: Komentar Pendamping, Naskah & Bab, Outline Novel -->
+                    <div class="lg:col-span-5 space-y-6">
+                        <!-- Komentar & Saran dari Guru Pendamping -->
+                        <div class="glass-panel rounded-3xl p-5 md:p-6 accent-top-blue">
+                            <div class="flex justify-between items-center mb-4 pb-3 border-b border-white/10">
+                                <h3 class="font-extrabold text-white text-base flex items-center gap-2">
+                                    <span
+                                        class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/25 text-sky-300 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-comment-medical"></i>
+                                    </span>
+                                    Saran Guru Pendamping
+                                </h3>
+                                <span id="mentor-feedback-count"
+                                    class="text-[11px] font-bold text-sky-300 bg-sky-500/12 border border-sky-400/25 px-2.5 py-0.5 rounded-full">0
+                                    saran</span>
+                            </div>
+
+                            <!-- Form Saran (Hanya muncul untuk role pembimbing / dev) -->
+                            <div id="mentor-feedback-form"
+                                class="hidden mb-4 p-3.5 rounded-2xl bg-slate-900/75 border border-sky-400/25 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                                        <i class="fa-solid fa-award mr-1"></i> Berikan Saran Pendamping
+                                    </span>
+                                    <select id="mentor-feedback-context"
+                                        class="dark-input px-2 py-1 rounded-lg text-[11px] font-bold">
+                                        <option value="Logbook">Pada Logbook</option>
+                                        <option value="Outline">Pada Outline</option>
+                                        <option value="Naskah">Pada Naskah</option>
+                                    </select>
+                                </div>
+                                <input type="text" id="mentor-feedback-ref"
+                                    placeholder="Konteks spesifik (opsional, mis. Bab 2 / Logbook 7 Des)"
+                                    class="w-full px-3 py-2 dark-input rounded-xl text-xs">
+                                <textarea id="mentor-feedback-input" rows="2"
+                                    placeholder="Tulis masukan, apresiasi, atau arahan untuk penulis..."
+                                    class="w-full px-3 py-2 dark-input rounded-xl text-xs resize-none"></textarea>
+                                <button onclick="window.appState.postMentorFeedback()"
+                                    class="w-full btn-edu-gold py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-paper-plane"></i> Kirim Saran ke Siswa
+                                </button>
+                            </div>
+
+                            <div id="mentor-feedback-list" class="space-y-3 max-h-[380px] overflow-y-auto pr-1"></div>
+                        </div>
+
+                        <!-- Naskah & Daftar Bab -->
+                        <div class="glass-panel rounded-3xl p-5 md:p-6 accent-top-amber">
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="font-extrabold text-white text-base flex items-center gap-2">
+                                    <span
+                                        class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/25 text-amber-300 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-file-lines"></i>
+                                    </span>
+                                    Naskah &amp; Bab
+                                </h3>
+                                <span id="logbook-bab-count-badge" class="text-[11px] font-bold text-amber-300">0
+                                    bab</span>
+                            </div>
+
+                            <div class="glass-subcard rounded-2xl p-4 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <div class="text-xs font-bold text-white">Tulis di Studio Aksara</div>
+                                        <div id="logbook-chapters-summary" class="text-[11px] text-slate-400 mt-0.5">0
+                                            kata di 0 bab</div>
+                                    </div>
+                                    <button id="logbook-continue-writing-btn"
+                                        onclick="window.ui.openActiveLogbookWorkInEditor()"
+                                        class="btn-edu-gold px-4 py-2 rounded-xl text-xs font-extrabold shrink-0 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-pen"></i> Lanjut Menulis
+                                    </button>
+                                </div>
+
+                                <!-- Interactive Prolog & Bab Chips -->
+                                <div id="logbook-chapters-pills" class="flex flex-wrap gap-2 pt-1"></div>
+
+                                <!-- Quick Upload Word Toggle -->
+                                <div class="pt-2 border-t border-white/10">
+                                    <button type="button"
+                                        onclick="document.getElementById('logbook-docx-panel').classList.toggle('hidden')"
+                                        class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-caret-right"></i> Atau unggah berkas MS Word (.docx)
+                                    </button>
+                                    <div id="logbook-docx-panel" class="hidden mt-3 space-y-2">
+                                        <input type="file" id="logbook-docx-file" accept=".docx"
+                                            class="w-full text-[11px] text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-slate-700 file:text-white cursor-pointer">
+                                        <div class="flex gap-2">
+                                            <button onclick="window.ui.importDocxFromLogbook('replace')"
+                                                class="flex-1 bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 py-1.5 rounded-lg text-[11px] font-bold transition">Impor
+                                                (Replace)</button>
+                                            <button onclick="window.ui.importDocxFromLogbook('append')"
+                                                class="flex-1 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/25 py-1.5 rounded-lg text-[11px] font-bold transition">Impor
+                                                (Append)</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Outline Novel -->
+                        <div class="glass-panel rounded-3xl p-5 md:p-6 accent-top-slate">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="font-extrabold text-white text-base flex items-center gap-2">
+                                    <span
+                                        class="w-8 h-8 rounded-xl bg-white/8 border border-white/15 text-slate-200 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-sitemap"></i>
+                                    </span>
+                                    Outline Novel
+                                </h3>
+                                <div class="flex items-center gap-1.5">
+                                    <button id="btn-mentor-comment-outline"
+                                        onclick="window.ui.focusMentorFeedback('Outline', 'Kerangka Cerita')"
+                                        class="hidden bg-sky-500/15 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 px-2.5 py-1 rounded-lg text-[10px] font-bold transition">
+                                        <i class="fa-solid fa-comment-dots mr-1"></i>Saran Outline
+                                    </button>
+                                    <button id="btn-save-outline" onclick="window.ui.saveWorkOutline()"
+                                        class="bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/30 px-3 py-1 rounded-lg text-[11px] font-bold transition">
+                                        <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mb-4">Tulis kerangka cerita per bab. Guru pendamping
+                                dapat memberi saran langsung pada outline ini.</p>
+
+                            <div id="logbook-outline-chapters" class="space-y-2.5 mb-3"></div>
+
+                            <div>
+                                <label
+                                    class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Catatan
+                                    Premis / Alur Umum</label>
+                                <textarea id="logbook-outline-notes" rows="3"
+                                    placeholder="Bab 1 — Perkenalan tokoh utama, konflik awal&#10;Bab 2 — Titik balik cerita..."
+                                    class="w-full px-3.5 py-2.5 dark-input rounded-xl text-xs resize-y"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- SECTION 4: HALAMAN DETAIL NOVEL (FULL PAGE)                     -->
+            <!-- =============================================================== -->
+            <section id="sec-detail" class="view-section space-y-6">
+                <div class="flex items-center justify-between">
+                    <button onclick="window.ui.closeNovelDetail()"
+                        class="text-slate-300 hover:text-white font-bold text-xs md:text-sm bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2.5 rounded-xl transition flex items-center gap-2">
+                        <i class="fa-solid fa-arrow-left"></i> Kembali
+                    </button>
+                    <div id="detail-top-right-badges" class="flex items-center gap-2"></div>
+                </div>
+
+                <!-- Full Page Hero Detail Card -->
+                <div class="glass-panel rounded-3xl p-6 md:p-8 relative overflow-hidden accent-top-amber">
+                    <div id="detail-ambient-bg" class="absolute inset-0 opacity-15 blur-3xl pointer-events-none"></div>
+
+                    <div class="relative z-10 flex flex-col md:flex-row gap-6 md:gap-8">
+                        <!-- Cover Column + Direct Ubah Cover button for Owner -->
+                        <div class="w-full md:w-56 shrink-0 flex flex-col items-center">
+                            <div id="detail-cover-wrap"
+                                class="w-48 md:w-56 aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-slate-900 relative group">
+                            </div>
+                            <input type="file" id="detail-cover-upload-input" accept="image/*" class="hidden"
+                                onchange="window.ui.handleDetailCoverUpload(event)">
+                            <button id="btn-detail-change-cover"
+                                onclick="document.getElementById('detail-cover-upload-input').click()"
+                                class="hidden mt-3 w-48 md:w-56 bg-white/10 hover:bg-amber-400/20 text-white hover:text-amber-300 border border-white/15 hover:border-amber-400/40 py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-camera-rotate"></i> Ubah Cover
+                            </button>
+                        </div>
+
+                        <!-- Info & Actions Column -->
+                        <div class="flex-grow flex flex-col justify-between space-y-5">
+                            <div>
+                                <div id="detail-badges" class="flex flex-wrap gap-2 mb-3"></div>
+                                <h1 id="detail-title"
+                                    class="text-2xl md:text-4xl font-extrabold text-white tracking-tight leading-tight mb-2">
+                                    Judul Novel</h1>
+
+                                <div id="detail-author-row"
+                                    class="flex items-center gap-3 mb-5 cursor-pointer group w-fit">
+                                </div>
+
+                                <!-- Quick Stats Pills -->
+                                <div id="detail-quick-metrics" class="flex flex-wrap gap-2.5 mb-5"></div>
+
+                                <!-- Sinopsis -->
+                                <div class="glass-subcard rounded-2xl p-4 md:p-5">
+                                    <h3
+                                        class="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-2 flex items-center gap-2">
+                                        <i class="fa-solid fa-align-left"></i> Sinopsis
+                                    </h3>
+                                    <p id="detail-desc"
+                                        class="text-xs md:text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Primary & Secondary Action Bar -->
+                            <div id="detail-actions-row" class="flex flex-wrap items-center gap-3 pt-2"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Struktur Prolog & Daftar Bab -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-8 glass-panel rounded-3xl p-5 md:p-6 accent-top-blue">
+                        <div
+                            class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-white/10">
+                            <div>
+                                <h3 class="font-extrabold text-white text-base md:text-lg flex items-center gap-2">
+                                    <i class="fa-solid fa-list-ol text-sky-400"></i> Struktur Prolog &amp; Daftar Bab
+                                </h3>
+                                <p class="text-[11px] text-slate-400">Klik Prolog atau Bab mana saja untuk langsung
+                                    membaca.</p>
+                            </div>
+                            <button id="btn-detail-add-chapter" onclick="window.ui.openDetailWorkInEditor()"
+                                class="hidden bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/30 px-3.5 py-2 rounded-xl text-xs font-bold transition">
+                                <i class="fa-solid fa-plus mr-1"></i> Kelola Bab di Editor
+                            </button>
+                        </div>
+                        <div id="detail-chapters-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <!-- Side Info: Outline Preview / Mentor Access -->
+                    <div class="lg:col-span-4 space-y-5">
+                        <div id="detail-outline-card" class="hidden glass-panel rounded-3xl p-5 accent-top-amber">
+                            <h3 class="font-bold text-white text-sm mb-2 flex items-center gap-2">
+                                <i class="fa-solid fa-sitemap text-amber-400"></i> Outline &amp; Pendampingan
+                            </h3>
+                            <p id="detail-outline-preview"
+                                class="text-xs text-slate-300 leading-relaxed whitespace-pre-line mb-4"></p>
+                            <button id="btn-detail-open-logbook" onclick=""
+                                class="w-full btn-slate-accent py-2.5 rounded-xl text-xs font-bold transition">
+                                <i class="fa-solid fa-book-journal-whills mr-1.5"></i> Buka Logbook &amp; Saran
+                            </button>
+                        </div>
+
+                        <div class="glass-panel rounded-3xl p-5 accent-top-cyan">
+                            <h3 class="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-circle-info text-sky-400"></i> Informasi Publikasi
+                            </h3>
+                            <div id="detail-meta-table" class="space-y-2.5 text-xs"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rekomendasi Novel Lainnya -->
+                <div class="glass-panel rounded-3xl p-5 md:p-6">
+                    <h3 class="font-extrabold text-white text-base md:text-lg mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-compass text-amber-400"></i> Rekomendasi Novel Lainnya
+                    </h3>
+                    <div id="detail-recommendations" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- SECTION 5: EDITOR MENULIS FULLSCREEN (PROLOG + BAB + A4 + ToC)  -->
+            <!-- =============================================================== -->
+            <section id="sec-editor"
+                class="view-section a4-workspace !fixed inset-0 z-[70] overflow-hidden hidden flex-col">
+                <div class="editor-header-sticky">
+                    <div class="flex items-center gap-2 md:gap-3">
+                        <button onclick="window.ui.closeEditor()"
+                            class="bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 px-3 py-1.5 rounded-xl font-bold flex items-center gap-2 text-xs transition">
+                            <i class="fa-solid fa-chevron-left"></i> <span class="hidden sm:inline">Simpan &amp;
+                                Keluar</span>
+                        </button>
+                        <button onclick="window.ui.toggleEditorToc()"
+                            class="bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 px-3 py-1.5 rounded-xl font-bold flex items-center gap-2 text-xs transition">
+                            <i class="fa-solid fa-bars-staggered text-amber-300"></i> <span
+                                class="hidden sm:inline">Prolog &amp; Bab</span>
+                        </button>
+                        <button onclick="window.ui.openEditorDocxModal()"
+                            class="bg-sky-500/12 hover:bg-sky-500/25 text-sky-200 border border-sky-400/25 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 text-xs transition"
+                            title="Impor file MS Word (.docx)">
+                            <i class="fa-solid fa-file-word"></i> <span class="hidden md:inline">Impor .docx</span>
+                        </button>
+                        <span id="auto-save-indicator"
+                            class="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/25 px-2.5 py-1 rounded-full hidden">
+                            <i class="fa-solid fa-check"></i><span class="hidden md:inline ml-1">Tersimpan</span>
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="window.ui.toggleEditorPaperTheme()" id="btn-editor-paper-theme"
+                            class="bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 px-3 py-1.5 rounded-xl font-bold text-xs transition flex items-center gap-1.5"
+                            title="Ubah warna kertas A4">
+                            <i class="fa-solid fa-moon text-amber-300"></i> <span class="hidden md:inline">Kertas</span>
+                        </button>
+                        <button onclick="window.ui.closeEditor()"
+                            class="btn-edu-gold px-4 py-1.5 rounded-xl font-extrabold text-xs">
+                            Selesai
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-grow h-[calc(100vh-62px)] relative w-full overflow-hidden">
+                    <!-- Left Sidebar: Tabs for Prolog & Bab + Peta Dokumen (ToC) -->
+                    <div id="editor-sidebar"
+                        class="w-72 bg-[#0b1222]/96 backdrop-blur-2xl border-r border-white/10 flex-col hidden md:flex absolute md:relative h-full z-30 shadow-2xl md:shadow-none transition-transform translate-x-[-100%] md:translate-x-0">
+                        <div class="p-3 border-b border-white/10 flex items-center justify-between gap-2">
+                            <div class="flex bg-slate-900/90 p-1 rounded-xl border border-white/10 flex-grow">
+                                <button id="editor-tab-btn-chapters"
+                                    onclick="window.ui.switchEditorSidebarTab('chapters')"
+                                    class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-amber-400/20 text-amber-300 transition">
+                                    Prolog &amp; Bab
+                                </button>
+                                <button id="editor-tab-btn-toc" onclick="window.ui.switchEditorSidebarTab('toc')"
+                                    class="flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">
+                                    Peta ToC
+                                </button>
+                            </div>
+                            <button onclick="window.ui.toggleEditorToc()"
+                                class="md:hidden text-slate-400 hover:text-rose-400 px-1">
+                                <i class="fa-solid fa-times"></i>
+                            </button>
+                        </div>
+
+                        <!-- TAB 1: PROLOG & BAB MANAGER -->
+                        <div id="editor-panel-chapters" class="flex-grow flex flex-col overflow-hidden">
+                            <div class="p-3 border-b border-white/10 flex gap-2">
+                                <button id="btn-add-prolog" onclick="window.ui.addPrologChapter()"
+                                    class="flex-1 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/25 py-2 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-feather"></i> + Prolog
+                                </button>
+                                <button onclick="window.ui.addNewChapter()"
+                                    class="flex-1 btn-edu-gold py-2 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-plus"></i> + Bab Baru
+                                </button>
+                            </div>
+                            <div id="editor-chapter-list" class="flex-grow overflow-y-auto p-3 space-y-1.5"></div>
+
+                            <!-- Inline Outline Reference for Active Chapter -->
+                            <div class="p-3 border-t border-white/10 bg-slate-950/60">
+                                <label
+                                    class="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5 mb-1.5">
+                                    <i class="fa-solid fa-sitemap"></i> Outline Bab Ini
+                                </label>
+                                <textarea id="editor-chapter-outline" rows="3"
+                                    oninput="window.ui.onEditorChapterOutlineInput()"
+                                    placeholder="Catat poin adegan / kerangka untuk bab ini..."
+                                    class="w-full px-2.5 py-2 dark-input rounded-xl text-[11px] resize-none"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- TAB 2: PETA DOKUMEN (ToC Headings H1/H2) -->
+                        <div id="editor-panel-toc" class="hidden flex-grow overflow-y-auto p-3 space-y-1">
+                            <div id="editor-toc-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- Center Scrollable A4 Paper -->
+                    <div class="flex-grow overflow-y-auto w-full relative pb-28 px-3 md:px-6" id="editor-scroll-area">
+                        <div class="a4-paper relative mt-6 md:mt-8" id="editor-paper">
+                            <div class="text-center mb-4 pb-4 border-b border-slate-300/40">
+                                <input type="text" id="editor-judul-display" readonly
+                                    class="w-full text-xs md:text-sm font-bold uppercase tracking-[0.2em] text-center border-none outline-none text-amber-600 bg-transparent mb-1.5"
+                                    value="Judul Cerita">
+                                <input type="text" id="editor-chapter-title"
+                                    oninput="window.ui.onEditorChapterTitleInput()" placeholder="Judul Prolog / Bab..."
+                                    class="w-full text-2xl md:text-3xl font-bold text-center border-none outline-none text-slate-800 bg-transparent tracking-tight font-serif">
+                            </div>
+                            <div id="quill-container"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Floating Word Counter (Bab & Total Novel) -->
+                <div class="floating-word-count" id="ui-floating-word">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-pen-nib text-amber-400"></i>
+                        <span id="editor-word-count" class="text-white font-black">0</span>
+                        <span class="text-slate-400">kata bab ini</span>
+                    </span>
+                    <span class="w-px h-3.5 bg-white/15"></span>
+                    <span class="text-[11px] text-sky-300 font-bold">
+                        Total: <span id="editor-total-word-count">0</span>
+                    </span>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- SECTION 6: TERSIMPAN (BOOKMARKS)                                -->
+            <!-- =============================================================== -->
+            <section id="sec-tersimpan" class="view-section reveal space-y-6">
+                <div class="glass-panel rounded-3xl p-6 accent-top-cyan">
+                    <h2 class="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
+                        <i class="fa-solid fa-bookmark text-amber-400"></i> Karya Tersimpan
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">Koleksi novel pilihan yang telah kamu tandai untuk dibaca
+                        nanti.</p>
+                </div>
+                <div id="bookmark-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- SECTION 7: PROFIL PENULIS (EDUPORTFOLIO + IDENTITAS KEPENULISAN) -->
+            <!-- =============================================================== -->
+            <section id="sec-pengaturan" class="view-section reveal">
+                <div class="max-w-4xl mx-auto space-y-6">
+                    <!-- Header Banner -->
+                    <div class="glass-panel edu-grid-bg rounded-3xl p-6 accent-top-amber flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-amber-300 bg-amber-400/12 border border-amber-400/25 px-2.5 py-1 rounded-full">
+                                EduPortfolio • Ruang Aksara
+                            </span>
+                            <h2 class="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2.5 mt-2">
+                                <i class="fa-solid fa-feather-pointed text-amber-400"></i> Profil Penulis
+                            </h2>
+                            <p class="text-xs text-slate-400 mt-1">Atur nama pena, bio singkat, dan avatar kepenulisanmu. Data resmi sekolah disinkronkan otomatis.</p>
+                        </div>
+                        <button type="button" onclick="window.ui.previewMyPublicProfile()"
+                            class="bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
+                            <i class="fa-solid fa-eye text-amber-300"></i> Lihat Profil Publik
+                        </button>
+                    </div>
+
+                    <!-- BAGIAN A: DATA RESMI SEKOLAH (TERKUNCI / READ-ONLY) -->
+                    <div class="glass-panel p-5 md:p-7 rounded-3xl accent-top-slate">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-white/10">
+                            <div>
+                                <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-school text-sky-400"></i> Data Resmi Sekolah
+                                </h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-lock text-amber-400/80 text-[10px]"></i>
+                                    Data ini disinkronkan otomatis dari akun EduPortfolio sekolah.
+                                </p>
+                            </div>
+                            <span class="text-[10px] font-bold px-3 py-1 rounded-full bg-white/5 text-slate-300 border border-white/10 flex items-center gap-1.5">
+                                <i class="fa-solid fa-lock text-[9px] text-slate-400"></i> Terkunci (Read-Only)
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">
+                                    <span>Nama Asli</span>
+                                    <i class="fa-solid fa-lock text-[9px] text-slate-500"></i>
+                                </label>
+                                <input type="text" id="setting-realname-readonly" readonly
+                                    class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm text-slate-300 bg-slate-950/60 border-white/10 cursor-not-allowed select-none"
+                                    value="-">
+                            </div>
+                            <div>
+                                <label class="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">
+                                    <span>NIS / Username</span>
+                                    <i class="fa-solid fa-lock text-[9px] text-slate-500"></i>
+                                </label>
+                                <input type="text" id="setting-nis-user-readonly" readonly
+                                    class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm text-slate-300 bg-slate-950/60 border-white/10 cursor-not-allowed select-none"
+                                    value="-">
+                            </div>
+                            <div>
+                                <label class="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">
+                                    <span>Kelas</span>
+                                    <i class="fa-solid fa-lock text-[9px] text-slate-500"></i>
+                                </label>
+                                <input type="text" id="setting-kelas-readonly" readonly
+                                    class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm text-slate-300 bg-slate-950/60 border-white/10 cursor-not-allowed select-none"
+                                    value="-">
+                            </div>
+                            <div>
+                                <label class="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">
+                                    <span>Peran (Siswa / Guru Pendamping)</span>
+                                    <i class="fa-solid fa-lock text-[9px] text-slate-500"></i>
+                                </label>
+                                <input type="text" id="setting-role-readonly" readonly
+                                    class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm font-semibold text-amber-300 bg-slate-950/60 border-white/10 cursor-not-allowed select-none"
+                                    value="-">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BAGIAN B: IDENTITAS PROFIL PENULIS (BISA DIEDIT SISWA) -->
+                    <div class="glass-panel p-6 md:p-8 rounded-3xl accent-top-amber">
+                        <div class="pb-4 mb-6 border-b border-white/10">
+                            <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-pen-nib text-amber-400"></i> Identitas Kepenulisan
+                            </h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Sesuaikan tampilan profil publikmu di kartu novel, sampul default, dan etalase karya.</p>
+                        </div>
+
+                        <div class="flex flex-col md:flex-row gap-8">
+                            <!-- Kolom Avatar + Cropper + Mode Berwarna/Klasik -->
+                            <div class="w-full md:w-1/2 border-b md:border-b-0 md:border-r border-white/10 pb-6 md:pb-0 md:pr-6">
+                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-1 text-center">Foto Profil / Avatar</h4>
+                                <p class="text-[11px] text-slate-400 text-center mb-4">Pilih avatar ilustrasi bawaan atau unggah foto sendiri (Crop 1:1).</p>
+                                <div class="flex justify-center mb-5">
+                                    <img id="current-avatar-preview" src=""
+                                        class="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-amber-400/50 shadow-xl avatar-bw bg-slate-800">
+                                </div>
+                                <div class="grid grid-cols-4 gap-2.5 mb-5" id="avatar-selection-grid"></div>
+                                <div class="border-t border-white/10 pt-4 mt-2">
+                                    <label class="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-2 text-center">
+                                        Unggah Foto Sendiri (Crop &amp; Zoom)
+                                    </label>
+                                    <input type="file" id="custom-avatar-upload" accept="image/*"
+                                        onchange="window.ui.handleCustomAvatarUpload(event)"
+                                        class="w-full text-[11px] text-slate-400 file:mr-2 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:font-bold file:bg-slate-700 file:text-white hover:file:bg-slate-600 cursor-pointer transition">
+                                </div>
+                                <div class="mt-6 flex flex-col items-center border-t border-white/10 pt-5">
+                                    <p class="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-3">Mode Warna Foto</p>
+                                    <div class="flex items-center bg-slate-900/90 p-1 rounded-full border border-white/15 shadow-inner relative w-64 h-10">
+                                        <div id="mode-slider"
+                                            class="absolute top-1 left-1 w-[calc(50%-4px)] h-8 bg-gradient-to-r from-amber-400 to-amber-500 rounded-full shadow transition-all duration-300 ease-in-out">
+                                        </div>
+                                        <button type="button" id="btn-mode-normal" onclick="window.ui.setAvatarMode(false)"
+                                            class="w-1/2 h-full z-10 text-xs font-extrabold text-slate-950 transition-colors">Berwarna</button>
+                                        <button type="button" id="btn-mode-klasik" onclick="window.ui.setAvatarMode(true)"
+                                            class="w-1/2 h-full z-10 text-xs font-extrabold text-slate-400 transition-colors">Klasik (B/W)</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Kolom Nama Pena + Bio Penulis -->
+                            <div class="w-full md:w-1/2 space-y-4 flex flex-col justify-between">
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-[10px] uppercase tracking-wider font-bold text-amber-300 mb-1.5">
+                                            Nama Pena <span class="text-slate-500 font-normal normal-case">(opsional)</span>
+                                        </label>
+                                        <input type="text" id="setting-penname-input" maxlength="48"
+                                            placeholder="Contoh: Senja Aksara (kosongkan untuk nama asli)"
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm font-semibold">
+                                        <p class="text-[10px] text-slate-400 mt-1.5 leading-relaxed">
+                                            Jika diisi, nama pena akan tampil pada kartu novel, sampul default, dan profil publikmu.
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">
+                                            Bio Singkat Penulis
+                                        </label>
+                                        <textarea id="setting-bio-input" rows="5" maxlength="320"
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl resize-none text-sm leading-relaxed"
+                                            placeholder="Tulis minat genre, moto menulis, atau kutipan favoritmu..."></textarea>
+                                        <p class="text-[10px] text-slate-500 mt-1">Tampil pada halaman Profil Publik Penulis dan di akhir cerita.</p>
+                                    </div>
+
+                                    <!-- Opsi Jabatan Ekstrakurikuler (Khusus Staff Pembimbing/Dev) -->
+                                    <div id="setting-jabatan-wrapper" class="hidden pt-1">
+                                        <label class="block text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1.5">
+                                            Jabatan Ekstrakurikuler (Khusus Staff)
+                                        </label>
+                                        <select id="setting-jabatan-input"
+                                            class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm font-semibold">
+                                            <option value="Anggota">Anggota</option>
+                                            <option value="Pembimbing">Pembimbing</option>
+                                            <option value="Ketua">Ketua</option>
+                                            <option value="Wakil Ketua">Wakil Ketua</option>
+                                            <option value="Sekretaris">Sekretaris</option>
+                                            <option value="Bendahara">Bendahara</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="pt-4">
+                                    <button type="button" onclick="window.appState.saveProfileSettings()"
+                                        class="w-full btn-edu-gold px-6 py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 active:scale-95">
+                                        <i class="fa-solid fa-floppy-disk"></i> Simpan Profil Penulis
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- SECTION 8: PERPUSTAKAAN PDF                                     -->
+            <!-- =============================================================== -->
+            <section id="sec-perpus" class="view-section reveal space-y-6">
+                <div class="glass-panel edu-grid-bg rounded-3xl p-6 md:p-8 text-center accent-top-cyan">
+                    <h2 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight mb-2">
+                        <i class="fa-solid fa-book-atlas text-sky-400 mr-2"></i> Pusat Referensi &amp; Perpustakaan PDF
+                    </h2>
+                    <p class="text-xs md:text-sm text-slate-400">Buku panduan penulisan, modul ekskul, dan referensi
+                        sastra pilihan.</p>
+                </div>
+
+                <div class="glass-panel rounded-3xl flex flex-col md:flex-row overflow-hidden h-[700px]">
+                    <div
+                        class="w-full md:w-1/3 bg-slate-950/40 border-b md:border-b-0 md:border-r border-white/10 p-4 md:p-5 overflow-y-auto space-y-3 relative h-1/2 md:h-full">
+                        <div class="flex flex-col gap-3 mb-4">
+                            <div class="flex justify-between items-center">
+                                <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Katalog Buku
+                                </h3>
+                                <button id="btn-admin-addbook" onclick="window.ui.openAddBookModal()"
+                                    class="hidden btn-edu-gold px-3 py-1.5 rounded-lg text-xs font-extrabold">
+                                    <i class="fa-solid fa-plus mr-1"></i> Tambah
+                                </button>
+                            </div>
+                            <div class="flex gap-2">
+                                <div class="relative flex-grow">
+                                    <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                                    <input type="text" id="lib-search" placeholder="Cari buku..."
+                                        class="w-full pl-8 pr-3 py-2 dark-input rounded-xl text-xs"
+                                        onkeyup="window.ui.renderLibrary()">
+                                </div>
+                                <select id="lib-sort" class="dark-input rounded-xl px-2.5 py-1.5 text-xs font-semibold"
+                                    onchange="window.ui.renderLibrary()">
+                                    <option value="newest">Terbaru</option>
+                                    <option value="oldest">Terlama</option>
+                                    <option value="az">A-Z</option>
+                                    <option value="za">Z-A</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="library-book-list" class="space-y-3">
+                            <p class="text-xs text-slate-400 italic text-center py-4">Memuat data perpustakaan...</p>
+                        </div>
+                    </div>
+                    <div
+                        class="w-full md:w-2/3 bg-slate-950/70 relative flex items-center justify-center h-1/2 md:h-full">
+                        <div id="pdf-placeholder" class="text-center text-slate-400 p-6">
+                            <div
+                                class="w-16 h-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center text-sky-400 mx-auto mb-3 shadow-lg">
+                                <i class="fa-solid fa-file-pdf text-3xl"></i>
+                            </div>
+                            <p class="font-semibold text-sm text-slate-300">Pilih buku di katalog untuk membaca PDF.</p>
+                            <p class="text-[11px] text-slate-500 mt-1">Dokumen tampil langsung di pembaca internal.</p>
+                        </div>
+                        <iframe id="pdf-viewer" src="" class="absolute inset-0 w-full h-full hidden bg-white"
+                            style="border:none;"></iframe>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- MOBILE BOTTOM NAVIGATION -->
+        <div
+            class="md:hidden fixed bottom-0 w-full z-40 bg-[#0b101b]/96 backdrop-blur-2xl border-t border-white/10 shadow-[0_-10px_30px_rgba(2,6,23,0.7)]">
+            <div class="flex justify-around items-center h-16 px-2 relative">
+                <button onclick="window.ui.navigate('beranda')"
+                    class="flex flex-col items-center justify-center w-1/5 text-slate-400 hover:text-amber-300 transition"
+                    id="m-nav-beranda">
+                    <i class="fa-solid fa-house text-base mb-1"></i>
+                    <span class="text-[9px] font-bold">Beranda</span>
+                </button>
+                <button onclick="window.appState.requireAuth(() => window.ui.navigate('logbook'))"
+                    class="flex flex-col items-center justify-center w-1/5 text-slate-400 hover:text-amber-300 transition"
+                    id="m-nav-logbook">
+                    <i class="fa-solid fa-book-journal-whills text-base mb-1"></i>
+                    <span class="text-[9px] font-bold">Logbook</span>
+                </button>
+                <div class="w-1/5 flex justify-center -mt-6">
+                    <button onclick="window.appState.requireAuth(() => window.ui.navigate('karya'))"
+                        class="w-14 h-14 btn-edu-gold rounded-full flex items-center justify-center shadow-xl border-4 border-[#0a0f1d]">
+                        <i class="fa-solid fa-pen-nib text-lg"></i>
+                    </button>
+                </div>
+                <button onclick="window.ui.navigate('perpus')"
+                    class="flex flex-col items-center justify-center w-1/5 text-slate-400 hover:text-amber-300 transition"
+                    id="m-nav-perpus">
+                    <i class="fa-solid fa-book-open-reader text-base mb-1"></i>
+                    <span class="text-[9px] font-bold">Perpus</span>
+                </button>
+                <button onclick="window.appState.requireAuth(() => window.ui.navigate('tersimpan'))"
+                    class="flex flex-col items-center justify-center w-1/5 text-slate-400 hover:text-amber-300 transition"
+                    id="m-nav-tersimpan">
+                    <i class="fa-solid fa-bookmark text-base mb-1"></i>
+                    <span class="text-[9px] font-bold">Simpan</span>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL TAMBAH / EDIT BUKU PERPUS                                       -->
+    <!-- ===================================================================== -->
+    <div id="add-book-modal"
+        class="fixed inset-0 bg-[#050914]/82 backdrop-blur-md z-[100] hidden flex items-center justify-center p-4">
+        <div class="glass-panel-solid p-6 md:p-8 rounded-3xl w-full max-w-lg relative accent-top-cyan">
+            <button onclick="window.ui.closeAddBookModal()"
+                class="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="text-xl font-extrabold text-white tracking-tight mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-cloud-arrow-up text-sky-400"></i> Kelola Referensi Perpus
+            </h2>
+            <p class="text-xs text-slate-400 mb-5">Tambahkan atau ubah tautan modul PDF Google Drive.</p>
+            <div class="space-y-3.5">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Judul
+                        Buku</label>
+                    <input type="text" id="lib-book-title" class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Deskripsi
+                        Singkat / Penulis</label>
+                    <input type="text" id="lib-book-desc" class="w-full px-3.5 py-2.5 dark-input rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Link Gambar
+                        Cover</label>
+                    <input type="text" id="lib-book-cover" placeholder="https://..."
+                        class="w-full px-3.5 py-2.5 dark-input rounded-xl text-xs">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Link Google
+                        Drive (File PDF)</label>
+                    <input type="text" id="lib-book-link" placeholder="https://drive.google.com/..."
+                        class="w-full px-3.5 py-2.5 dark-input rounded-xl text-xs">
+                </div>
+                <button onclick="window.appState.saveBook()"
+                    class="w-full btn-edu-gold py-3 rounded-xl font-extrabold mt-3 text-sm">Simpan Katalog</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL IMPOR DOCX DI DALAM EDITOR                                      -->
+    <!-- ===================================================================== -->
+    <div id="editor-docx-modal"
+        class="fixed inset-0 bg-[#050914]/82 backdrop-blur-md z-[115] hidden flex items-center justify-center p-4">
+        <div class="glass-panel-solid p-6 rounded-3xl w-full max-w-md relative accent-top-cyan">
+            <button onclick="window.ui.closeEditorDocxModal()"
+                class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 class="font-extrabold text-white text-lg mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-file-word text-sky-400"></i> Impor MS Word ke Bab Aktif
+            </h3>
+            <p class="text-xs text-slate-400 mb-4">Pilih file `.docx` untuk dimasukkan ke Prolog/Bab yang sedang dibuka.
+            </p>
+            <div class="space-y-3">
+                <div class="flex gap-2">
+                    <label
+                        class="flex-1 flex items-center text-xs font-semibold text-slate-200 cursor-pointer p-2.5 rounded-xl bg-white/5 border border-white/10">
+                        <input type="radio" name="editor_docx_mode" value="replace" checked
+                            class="mr-2 accent-amber-400"> Replace
+                    </label>
+                    <label
+                        class="flex-1 flex items-center text-xs font-semibold text-slate-200 cursor-pointer p-2.5 rounded-xl bg-white/5 border border-white/10">
+                        <input type="radio" name="editor_docx_mode" value="append" class="mr-2 accent-amber-400"> Append
+                    </label>
+                </div>
+                <input type="file" id="editor-docx-file" accept=".docx"
+                    class="w-full text-xs text-slate-400 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:font-bold file:bg-slate-700 file:text-white cursor-pointer">
+                <button onclick="window.ui.processEditorDocxImport()"
+                    class="w-full btn-edu-gold py-3 rounded-xl font-extrabold text-xs md:text-sm">Impor
+                    Sekarang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL READER — 100% SOLID OPAQUE FULLSCREEN (GELAP / SEPIA / TERANG)  -->
+    <!-- ===================================================================== -->
+    <div id="read-modal" class="reader-shell reader-mode-dark hidden flex-row">
+        <!-- Sidebar Daftar Prolog & Bab -->
+        <div id="reader-sidebar"
+            class="reader-sidebar w-72 border-r flex-col hidden md:flex transition-transform duration-300 ease-out absolute md:relative h-full z-20 shadow-2xl md:shadow-none translate-x-[-100%] md:translate-x-0">
+            <div class="p-4 border-b border-current/10 flex justify-between items-center">
+                <h3 class="font-extrabold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-list-ul text-amber-400"></i> Prolog &amp; Daftar Bab
+                </h3>
+                <button onclick="window.ui.toggleToc()"
+                    class="md:hidden opacity-70 hover:text-rose-400 active:scale-95">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+            <div class="flex-grow overflow-y-auto p-3 space-y-1.5" id="toc-list"></div>
+        </div>
+
+        <!-- Reader Main Area (100% Solid Background) -->
+        <div class="flex-grow flex flex-col h-full relative overflow-hidden min-w-0">
+            <div class="reader-topbar border-b px-3 py-3 md:px-6 flex justify-between items-center gap-2 z-10 shrink-0">
+                <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+                    <button onclick="window.ui.closeReader()"
+                        class="reader-back-btn font-bold flex items-center gap-1.5 text-xs bg-white/10 hover:bg-white/15 border border-white/15 px-3 py-1.5 rounded-xl transition active:scale-95">
+                        <i class="fa-solid fa-arrow-left"></i> <span class="hidden sm:inline">Kembali</span>
+                    </button>
+                    <button onclick="window.ui.toggleToc()" title="Daftar Prolog & Bab"
+                        class="md:hidden text-amber-400 bg-amber-400/15 border border-amber-400/30 px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95">
+                        <i class="fa-solid fa-list"></i>
+                    </button>
+                </div>
+
+                <div class="text-center min-w-0 flex-grow px-1 md:px-2">
+                    <h2 id="read-title" class="font-extrabold line-clamp-1 tracking-tight text-xs md:text-base">Judul
+                    </h2>
+                    <div id="read-chapter-subtitle"
+                        class="text-[10px] md:text-xs text-amber-400 font-semibold line-clamp-1">Bab 1</div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <div
+                        class="reader-theme-group flex items-center bg-white/10 border border-white/15 rounded-xl p-0.5">
+                        <button id="btn-reader-theme-dark" onclick="window.ui.setReaderTheme('dark')"
+                            title="Mode Gelap (Cozy Dark)"
+                            class="reader-theme-btn active px-2 py-1 text-[10px] font-bold rounded-lg transition active:scale-95">Gelap</button>
+                        <button id="btn-reader-theme-sepia" onclick="window.ui.setReaderTheme('sepia')"
+                            title="Mode Sepia (Cozy Warm)"
+                            class="reader-theme-btn px-2 py-1 text-[10px] font-bold rounded-lg transition active:scale-95">Sepia</button>
+                        <button id="btn-reader-theme-light" onclick="window.ui.setReaderTheme('light')"
+                            title="Mode Terang (Paper)"
+                            class="reader-theme-btn px-2 py-1 text-[10px] font-bold rounded-lg transition active:scale-95">Terang</button>
+                    </div>
+                    <div
+                        class="hidden sm:block text-[10px] md:text-xs font-bold text-amber-400 bg-amber-400/12 border border-amber-400/25 px-2.5 py-1 rounded-full whitespace-nowrap">
+                        <span id="read-page-info">Hal 1/1</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="reader-scroll-area flex-grow overflow-y-auto p-3 sm:p-5 md:p-10 relative"
+                id="reader-scroll-area">
+                <div id="reader-paper-card"
+                    class="max-w-3xl mx-auto reader-paper p-6 sm:p-8 md:p-12 rounded-2xl md:rounded-3xl min-h-[78vh] relative">
+                    <div id="ebook-watermark"
+                        class="hidden absolute top-4 right-5 text-[10px] text-amber-500/80 uppercase tracking-widest font-bold flex items-center gap-1">
+                        <i class="fa-solid fa-crown"></i> Lisensi Premium Resmi
+                    </div>
+                    <div id="read-chapter-header" class="mb-6 pb-4 border-b border-current/10"></div>
+                    <div id="read-content-container"></div>
+
+                    <div
+                        class="reader-nav-divider mt-10 pt-6 border-t flex flex-wrap justify-between items-center gap-3">
+                        <button id="read-prev-btn" onclick="window.ui.changeReadPage(-1)"
+                            class="px-4 md:px-5 py-2.5 rounded-xl bg-white/10 font-bold hover:bg-white/20 hidden text-xs md:text-sm transition active:scale-95">
+                            <i class="fa-solid fa-chevron-left mr-1.5"></i><span id="read-prev-label">Sebelumnya</span>
+                        </button>
+                        <div class="flex-grow"></div>
+                        <button id="read-next-btn" onclick="window.ui.changeReadPage(1)"
+                            class="btn-edu-gold px-4 md:px-5 py-2.5 rounded-xl font-extrabold hidden text-xs md:text-sm active:scale-95">
+                            <span id="read-next-label">Selanjutnya</span><i
+                                class="fa-solid fa-chevron-right ml-1.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL PROFIL PUBLIK PENULIS + ETALASE KARYA                           -->
+    <!-- ===================================================================== -->
+    <div id="profile-modal"
+        class="fixed inset-0 bg-[#050914]/85 backdrop-blur-md z-[105] hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="glass-panel-solid rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden relative accent-top-amber animate-[slideUpFade_0.28s_ease]">
+            <!-- Close Button -->
+            <button onclick="window.ui.closeProfileModal()"
+                class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center transition active:scale-95">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="overflow-y-auto p-5 sm:p-7 space-y-6">
+                <!-- Header Identitas Penulis -->
+                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left pr-0 sm:pr-8">
+                    <img id="view-profile-avatar" src=""
+                        class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-amber-400/45 shadow-xl bg-slate-800 avatar-bw shrink-0 object-cover"
+                        onerror="this.src='photo 1.png'">
+                    <div class="min-w-0 flex-grow space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                            <span id="view-profile-role-badge"
+                                class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                                Siswa
+                            </span>
+                            <span id="view-profile-kelas-badge"
+                                class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/5 text-slate-300 border border-white/10">
+                                Kelas
+                            </span>
+                        </div>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-[#f3f0e8] tracking-tight break-words" id="view-profile-name">Nama Penulis</h2>
+                        <p class="text-xs text-sky-400 font-semibold break-words" id="view-profile-user">Nama Asli • @username</p>
+
+                        <!-- Ringkasan Statistik Penulis -->
+                        <div id="view-profile-stats" class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-2"></div>
+                    </div>
+                </div>
+
+                <!-- Bio Penulis -->
+                <div class="bg-[#0b101b]/75 p-4 rounded-2xl border border-white/10 text-xs sm:text-sm text-slate-300 text-left leading-relaxed">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300/90 mb-1.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-quote-left"></i> Bio Penulis
+                    </div>
+                    <p id="view-profile-bio" class="whitespace-pre-wrap break-words"></p>
+                </div>
+
+                <!-- Etalase Karya Publik -->
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-white/10">
+                        <h3 class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-book-open text-amber-400"></i>
+                            Etalase Karya
+                        </h3>
+                        <span id="view-profile-works-count"
+                            class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+                            0 karya
+                        </span>
+                    </div>
+                    <div id="view-profile-works" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+
+                <!-- Panel Staff (Hanya untuk Pembimbing / Dev) -->
+                <div id="view-profile-admin-panel"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL STATISTIK KARYA (STATS)                                         -->
+    <!-- ===================================================================== -->
+    <div id="stats-modal"
+        class="fixed inset-0 bg-[#050914]/82 backdrop-blur-md z-[105] hidden flex items-center justify-center p-4">
+        <div class="glass-panel-solid p-6 md:p-8 rounded-3xl w-full max-w-2xl relative accent-top-cyan">
+            <button onclick="window.ui.closeStats()"
+                class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="text-xl font-extrabold text-white tracking-tight mb-1" id="stats-judul">Statistik Menulis</h2>
+            <p id="stats-date-info" class="text-xs text-sky-400 mb-4 font-semibold"></p>
+            <div id="stats-summary-pills" class="flex flex-wrap gap-2 mb-4"></div>
+            <div class="flex gap-2 mb-4 border-b border-white/10 pb-3">
+                <button id="btn-chart-week" onclick="window.ui.switchChart('weekly')"
+                    class="px-4 py-1.5 rounded-full text-xs font-extrabold btn-edu-gold">Mingguan</button>
+                <button id="btn-chart-month" onclick="window.ui.switchChart('monthly')"
+                    class="px-4 py-1.5 rounded-full text-xs font-bold bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10 transition">Bulanan</button>
+            </div>
+            <div class="h-52 md:h-64"><canvas id="statsChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL KOMENTAR                                                        -->
+    <!-- ===================================================================== -->
+    <div id="comment-modal"
+        class="fixed inset-0 bg-[#050914]/82 backdrop-blur-md z-[110] hidden flex-col items-center justify-end md:justify-center p-0 md:p-4">
+        <div
+            class="glass-panel-solid md:rounded-3xl rounded-t-3xl w-full max-w-lg shadow-2xl flex flex-col h-[82vh] md:h-[600px] animate-[slideUpFade_0.3s_ease]">
+            <div class="px-6 py-4 border-b border-white/10 flex justify-between items-center">
+                <h3 class="font-extrabold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-comments text-sky-400"></i> Komentar
+                    <span id="comment-count-badge"
+                        class="text-[10px] bg-white/10 text-amber-300 border border-white/10 px-2 py-0.5 rounded-full font-bold">0</span>
+                </h3>
+                <button onclick="window.ui.closeCommentModal()"
+                    class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="comment-list" class="flex-grow overflow-y-auto p-4 md:p-5 space-y-3.5"></div>
+            <div class="p-4 border-t border-white/10 bg-slate-950/50 md:rounded-b-3xl">
+                <div class="flex gap-2">
+                    <input type="text" id="comment-input"
+                        onkeydown="if(event.key==='Enter') window.appState.requireAuth(() => window.appState.postComment())"
+                        class="flex-grow px-4 py-2.5 dark-input rounded-xl text-sm"
+                        placeholder="Tulis komentar atau Balas @username...">
+                    <button onclick="window.appState.requireAuth(() => window.appState.postComment())"
+                        class="btn-edu-gold px-5 py-2.5 rounded-xl text-sm font-extrabold flex items-center justify-center">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL REDEEM CODE PREMIUM (IN-WEB)                                    -->
+    <!-- ===================================================================== -->
+    <div id="redeem-modal"
+        class="fixed inset-0 bg-[#050914]/85 backdrop-blur-md z-[115] hidden items-center justify-center p-4">
+        <div
+            class="glass-panel-solid p-7 md:p-8 rounded-3xl w-full max-w-md relative text-center accent-top-amber animate-[slideUpFade_0.3s_ease]">
+            <button onclick="window.ui.closeRedeemModal()"
+                class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div
+                class="w-16 h-16 rounded-2xl bg-amber-400/15 border border-amber-400/35 text-amber-300 flex items-center justify-center mx-auto mb-4 text-3xl shadow-lg">
+                <i class="fa-solid fa-crown"></i>
+            </div>
+            <span
+                class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300 bg-amber-500/15 border border-amber-400/30 px-3 py-1 rounded-full">Karya
+                Premium</span>
+            <h3 id="redeem-work-title" class="text-xl font-extrabold text-white mt-3 mb-1">Judul Karya</h3>
+            <p id="redeem-work-price" class="text-xs text-slate-400 mb-5">Masukkan kode redeem untuk membuka akses penuh
+                karya ini.</p>
+
+            <div class="space-y-3 text-left">
+                <input type="text" id="redeem-code-input" placeholder="Masukkan kode (cth: AKSARAPREMIUM)"
+                    onkeydown="if(event.key==='Enter') window.appState.processRedeemCode()"
+                    class="w-full px-4 py-3.5 dark-input rounded-xl text-sm font-extrabold uppercase tracking-widest text-center text-amber-300">
+                <p class="text-[10px] text-slate-500 text-center">Hint kode uji coba: <span
+                        class="text-amber-300/80 font-bold">AKSARAPREMIUM</span> atau <span
+                        class="text-amber-300/80 font-bold">SASTRAKREASI</span></p>
+                <button onclick="window.appState.processRedeemCode()"
+                    class="w-full btn-edu-gold py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-key"></i> Tukarkan Kode &amp; Baca
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- GENSHIN IMPACT-STYLE INTERNAL NOTIFICATION DRAWER                     -->
+    <!-- ===================================================================== -->
+    <div id="notification-panel"
+        class="fixed inset-0 bg-[#050914]/82 backdrop-blur-md z-[115] hidden flex items-center justify-center p-3 md:p-6">
+        <div
+            class="genshin-mail-shell rounded-3xl w-full max-w-4xl h-[85vh] md:h-[580px] flex flex-col overflow-hidden animate-[slideUpFade_0.28s_ease]">
+            <!-- Header Bar -->
+            <div
+                class="px-5 py-4 border-b border-amber-400/20 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-amber-500/8 via-transparent to-sky-500/8">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/35 text-amber-300 flex items-center justify-center shadow-inner">
+                        <i class="fa-solid fa-envelope-open-text text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-white text-base tracking-tight flex items-center gap-2">
+                            Kotak Surat Aktivitas
+                            <span id="notif-panel-unread-pill"
+                                class="text-[10px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full">0
+                                belum dibaca</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400">Notifikasi Like, Komentar, &amp; Saran Guru Pendamping</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.appState.markAllNotificationsRead()"
+                        class="text-[11px] font-bold text-amber-300 hover:text-amber-200 bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/25 px-3 py-1.5 rounded-xl transition">
+                        <i class="fa-solid fa-check-double mr-1"></i>Tandai Semua Dibaca
+                    </button>
+                    <button onclick="window.ui.toggleNotificationPanel()"
+                        class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="px-5 py-2.5 border-b border-white/10 flex items-center gap-2 overflow-x-auto bg-slate-950/40">
+                <button onclick="window.ui.setNotifFilter('all')" id="notif-filter-all"
+                    class="notif-filter-btn px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950 transition whitespace-nowrap">Semua</button>
+                <button onclick="window.ui.setNotifFilter('unread')" id="notif-filter-unread"
+                    class="notif-filter-btn px-3 py-1 rounded-full text-[11px] font-bold bg-white/5 text-slate-300 hover:bg-white/10 transition whitespace-nowrap">Belum
+                    Dibaca</button>
+                <button onclick="window.ui.setNotifFilter('mentor')" id="notif-filter-mentor"
+                    class="notif-filter-btn px-3 py-1 rounded-full text-[11px] font-bold bg-white/5 text-slate-300 hover:bg-white/10 transition whitespace-nowrap">Saran
+                    Pendamping</button>
+                <button onclick="window.ui.setNotifFilter('interaction')" id="notif-filter-interaction"
+                    class="notif-filter-btn px-3 py-1 rounded-full text-[11px] font-bold bg-white/5 text-slate-300 hover:bg-white/10 transition whitespace-nowrap">Like
+                    &amp; Komentar</button>
+            </div>
+
+            <!-- Two-Pane Genshin Mail Body -->
+            <div class="flex-grow flex flex-col md:flex-row overflow-hidden">
+                <div id="notif-list-container"
+                    class="w-full md:w-[38%] h-1/2 md:h-full overflow-y-auto p-3 space-y-2 border-b md:border-b-0 md:border-r border-white/10 bg-slate-950/35">
+                </div>
+
+                <div id="notif-detail-content"
+                    class="w-full md:w-[62%] h-1/2 md:h-full overflow-y-auto p-5 md:p-7 flex flex-col justify-between bg-slate-900/35">
+                    <div class="h-full flex flex-col items-center justify-center text-slate-500 text-center">
+                        <i class="fa-regular fa-envelope-open text-4xl mb-3 text-amber-400/40"></i>
+                        <p class="text-sm font-semibold text-slate-400">Pilih pesan di sebelah kiri untuk melihat detail
+                            aktivitas.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- FLOATING AKSARA AI ASSISTANT (TANPA PENGATURAN API KEY PER-USER)      -->
+    <!-- ===================================================================== -->
+    <button id="chatbot-toggle-btn" onclick="window.ui.toggleChatbot()"
+        class="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[65] glass-panel-solid px-4 py-3 rounded-2xl flex items-center gap-2.5 text-xs font-bold text-white hover:border-amber-400/50 hover:scale-105 transition shadow-2xl">
+        <span
+            class="w-7 h-7 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-300 text-xs shadow-sm">
+            <i class="fa-solid fa-feather-pointed"></i>
+        </span>
+        <span class="hidden sm:inline">Aksara AI</span>
+    </button>
+
+    <div id="chatbot-panel"
+        class="fixed bottom-20 md:bottom-20 right-4 md:right-6 w-[calc(100vw-2rem)] max-w-sm h-[470px] glass-panel-solid rounded-3xl z-[95] hidden flex-col overflow-hidden shadow-2xl accent-top-amber">
+        <div class="px-4 py-3.5 border-b border-white/10 flex justify-between items-center bg-slate-950/60">
+            <div class="flex items-center gap-2.5">
+                <div
+                    class="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center text-xs shadow">
+                    <i class="fa-solid fa-feather-pointed"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-extrabold text-white">Aksara AI</div>
+                    <div class="text-[10px] text-amber-300/85">Asisten Ide &amp; Kepenulisan</div>
+                </div>
+            </div>
+            <button onclick="window.ui.toggleChatbot()"
+                class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 flex items-center justify-center text-xs transition"
+                title="Tutup Aksara AI">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="chatbot-messages" class="flex-grow overflow-y-auto p-4 space-y-3">
+            <div class="flex items-start gap-2.5 max-w-[90%]">
+                <div
+                    class="w-7 h-7 bg-slate-800 border border-amber-400/30 text-amber-300 rounded-full flex items-center justify-center shrink-0 text-[10px]">
+                    <i class="fa-solid fa-feather-pointed"></i>
+                </div>
+                <div
+                    class="bg-slate-800/80 border border-slate-700/70 p-3 rounded-2xl rounded-tl-none text-xs text-slate-200 leading-relaxed">
+                    Halo Penulis! Saya <b>Aksara AI</b>. Butuh ide plot, judul bab, atau solusi saat buntu menulis?
+                    Langsung tanyakan saja di bawah!
+                </div>
+            </div>
+        </div>
+        <div class="p-3 border-t border-white/10 bg-slate-950/60 flex gap-2">
+            <input type="text" id="chatbot-input" onkeydown="if(event.key==='Enter') window.appState.sendChatMessage()"
+                placeholder="Tanya ide cerita, konflik, atau judul..."
+                class="flex-grow px-3.5 py-2 dark-input rounded-xl text-xs">
+            <button id="chatbot-send-btn" onclick="window.appState.sendChatMessage()"
+                class="btn-edu-gold px-4 py-2 rounded-xl text-xs font-extrabold disabled:opacity-50 transition">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TOAST NOTIFIKASI COZY                                                 -->
+    <!-- ===================================================================== -->
+    <div id="ui-toast"
+        class="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-6 md:right-auto md:max-w-sm text-white px-5 py-3.5 rounded-2xl transform translate-y-32 opacity-0 transition-all duration-300 z-[200] flex items-center gap-3 pointer-events-none"
+        style="border: 1px solid rgba(245, 196, 81, 0.42); background: linear-gradient(135deg, rgba(15, 23, 42, 0.97) 0%, rgba(17, 24, 39, 0.97) 100%); box-shadow: 0 12px 35px rgba(2, 6, 23, 0.75);">
+        <i class="fa-solid fa-circle-info text-amber-400 text-base shrink-0"></i>
+        <p id="toast-message" class="text-xs md:text-sm font-bold tracking-wide">Notifikasi</p>
+    </div>
+
+    <!-- Main Application Script -->
+    <script src="app.js"></script>
+</body>
+
+</html>
