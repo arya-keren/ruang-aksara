@@ -1511,6 +1511,7 @@ const appState = {
         if (this.isChatSending) return;
         const inputEl = document.getElementById('chatbot-input');
         const sendBtn = document.getElementById('chatbot-send-btn');
+        if (!inputEl) return;
         const text = inputEl.value.trim();
         if (!text) return;
 
@@ -1521,61 +1522,78 @@ const appState = {
         inputEl.value = '';
         ui.showChatbotTyping();
 
+        let botHtmlMessage = null;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+
         try {
-            const response = await fetch(AI_API_ENDPOINT, {
+            const res = await fetch(AI_API_ENDPOINT, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     message: text,
                     history: this.chatHistory.slice(-10)
-                })
+                }),
+                signal: controller ? controller.signal : undefined
             });
 
-            const rawText = await response.text().catch(() => '');
-            let data = {};
-            if (rawText) {
-                try {
-                    data = JSON.parse(rawText);
-                } catch (e) {
-                    data = {};
-                }
+            const rawText = await res.text();
+            let data = null;
+            let parseFailed = false;
+            try {
+                data = rawText ? JSON.parse(rawText) : {};
+            } catch (parseErr) {
+                parseFailed = true;
             }
-            ui.removeChatbotTyping();
 
-            if (!response.ok || data.error) {
-                const errMsg = data.error
+            if (parseFailed) {
+                const cleanedText = rawText
+                    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                    .replace(/<[^>]+>/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                const snippet = (cleanedText || rawText.trim()).slice(0, 300);
+                const errMsg = `Detail error (HTTP ${res.status}): ${snippet || 'Respons server tidak valid (bukan JSON).'}`;
+                botHtmlMessage = escapeHtml(errMsg).replace(/\n/g, '<br>');
+            } else if (!res.ok || (data && data.error)) {
+                const errMsg = data && data.error
                     ? String(data.error)
                     : (rawText.trim()
-                        ? `Detail error (HTTP ${response.status}): ${rawText.trim().slice(0, 300)}`
-                        : `Detail error: HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`);
-                ui.appendChatMessage(escapeHtml(errMsg).replace(/\n/g, '<br>'), 'bot');
-            } else if (data.reply) {
+                        ? `Detail error (HTTP ${res.status}): ${rawText.trim().slice(0, 300)}`
+                        : `Detail error: HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`);
+                botHtmlMessage = escapeHtml(errMsg).replace(/\n/g, '<br>');
+            } else if (data && data.reply) {
                 this.chatHistory.push({ role: 'user', text });
                 this.chatHistory.push({ role: 'model', text: data.reply });
                 if (this.chatHistory.length > 20) {
                     this.chatHistory = this.chatHistory.slice(-20);
                 }
 
-                let botReply = escapeHtml(data.reply);
-                botReply = botReply
+                botHtmlMessage = escapeHtml(data.reply)
                     .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
                     .replace(/\*(.*?)\*/g, '<i>$1</i>')
                     .replace(/\n/g, '<br>');
-                ui.appendChatMessage(botReply, 'bot');
             } else {
-                ui.appendChatMessage('Maaf, saya belum menemukan jawaban yang pas. Coba ulangi pertanyaanmu ya!', 'bot');
+                botHtmlMessage = 'Maaf, saya belum menemukan jawaban yang pas. Coba ulangi pertanyaanmu ya!';
             }
         } catch (error) {
-            ui.removeChatbotTyping();
             const isLocalFile = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
+            const isAbort = Boolean(error && error.name === 'AbortError');
             const detail = error && error.message ? ` (${escapeHtml(error.message)})` : '';
-            const friendlyMsg = isLocalFile
+            botHtmlMessage = isLocalFile
                 ? `Aksara AI membutuhkan server aktif (hosting PHP sekolah untuk <code>aksara-ai.php</code> atau deploy Vercel untuk <code>/api/aksara-ai</code>). Endpoint aktif: <code>${escapeHtml(AI_API_ENDPOINT)}</code>.`
-                : `Koneksi ke server Aksara AI terganggu${detail}. Pastikan internet aktif dan coba lagi sebentar lagi ya!`;
-            ui.appendChatMessage(friendlyMsg, 'bot');
+                : isAbort
+                    ? 'Detail error: Permintaan ke server Aksara AI melebihi batas waktu (timeout). Silakan coba kirim ulang sebentar lagi.'
+                    : `Koneksi ke server Aksara AI terganggu${detail}. Pastikan internet aktif dan coba lagi sebentar lagi ya!`;
         } finally {
+            if (timeoutId) clearTimeout(timeoutId);
+            ui.removeChatbotTyping();
             this.isChatSending = false;
             if (sendBtn) sendBtn.disabled = false;
+            if (botHtmlMessage) {
+                ui.appendChatMessage(botHtmlMessage, 'bot');
+            }
             if (inputEl) inputEl.focus();
         }
     },
@@ -4973,8 +4991,9 @@ const ui = {
 
     appendChatMessage(htmlText, sender) {
         const msgCont = document.getElementById('chatbot-messages');
+        if (!msgCont) return;
         const isBot = sender === 'bot';
-        msgCont.innerHTML += isBot ? `
+        msgCont.insertAdjacentHTML('beforeend', isBot ? `
             <div class="flex items-start gap-2.5 max-w-[90%]">
                 <div class="w-7 h-7 bg-slate-800 border border-amber-400/30 text-amber-300 rounded-full flex items-center justify-center shrink-0 text-[10px]"><i class="fa-solid fa-feather-pointed"></i></div>
                 <div class="bg-slate-800/85 border border-slate-700/70 p-3 rounded-2xl rounded-tl-none text-xs text-slate-200 leading-relaxed">${htmlText}</div>
@@ -4983,15 +5002,16 @@ const ui = {
             <div class="flex items-start justify-end">
                 <div class="bg-amber-500/15 border border-amber-400/35 p-3 rounded-2xl rounded-tr-none text-xs text-amber-50 leading-relaxed max-w-[85%]">${htmlText}</div>
             </div>
-        `;
+        `);
         msgCont.scrollTop = msgCont.scrollHeight;
     },
 
     showChatbotTyping() {
         const msgCont = document.getElementById('chatbot-messages');
+        if (!msgCont) return;
         this.removeChatbotTyping();
-        msgCont.innerHTML += `
-            <div id="chatbot-typing" class="flex items-center gap-2.5 max-w-[90%]">
+        msgCont.insertAdjacentHTML('beforeend', `
+            <div id="chatbot-typing" data-chatbot-typing="true" class="flex items-center gap-2.5 max-w-[90%]">
                 <div class="w-7 h-7 bg-slate-800 border border-amber-400/30 text-amber-300 rounded-full flex items-center justify-center shrink-0 text-[10px]"><i class="fa-solid fa-feather-pointed"></i></div>
                 <div class="bg-slate-800/85 border border-slate-700/70 px-3.5 py-2.5 rounded-2xl rounded-tl-none flex items-center gap-2 text-[11px] text-slate-300">
                     <span>Aksara AI sedang mengetik...</span>
@@ -5002,13 +5022,12 @@ const ui = {
                     </span>
                 </div>
             </div>
-        `;
+        `);
         msgCont.scrollTop = msgCont.scrollHeight;
     },
 
     removeChatbotTyping() {
-        const typing = document.getElementById('chatbot-typing');
-        if (typing) typing.remove();
+        document.querySelectorAll('#chatbot-typing, [data-chatbot-typing]').forEach(el => el.remove());
     }
 };
 

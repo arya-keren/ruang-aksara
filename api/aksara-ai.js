@@ -7,6 +7,11 @@
 
 const PRIMARY_MODEL = 'gemini-2.5-flash';
 const FALLBACK_STATUS_CODES = new Set([404, 429, 500, 502, 503]);
+const GEMINI_TIMEOUT_MS = 7500;
+
+function normalizeErrorStatus(status, fallback = 502) {
+    return Number.isInteger(status) && status >= 400 && status <= 599 ? status : fallback;
+}
 
 function buildGeminiEndpoint(modelName) {
     const normalized = String(modelName || '').replace(/^models\//, '');
@@ -14,7 +19,13 @@ function buildGeminiEndpoint(modelName) {
 }
 
 async function parseResponseBody(res) {
-    const rawText = await res.text().catch(() => '');
+    let rawText = '';
+    try {
+        rawText = await res.text();
+    } catch (err) {
+        if (err && err.name === 'AbortError') throw err;
+        rawText = '';
+    }
     if (!rawText) return { data: {}, rawText: '' };
     try {
         return { data: JSON.parse(rawText), rawText };
@@ -66,14 +77,15 @@ function pickFallbackModel(models, excludeModel) {
     );
 }
 
-async function callGeminiModel(modelName, trimmedApiKey, requestPayload) {
+async function callGeminiModel(modelName, trimmedApiKey, requestPayload, signal) {
     const geminiRes = await fetch(buildGeminiEndpoint(modelName), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'x-goog-api-key': trimmedApiKey
         },
-        body: requestPayload
+        body: requestPayload,
+        signal
     });
     const { data, rawText } = await parseResponseBody(geminiRes);
     return {
@@ -139,6 +151,9 @@ module.exports = async function handler(req, res) {
     }
 
     let body = req.body;
+    if (Buffer.isBuffer(body)) {
+        body = body.toString('utf8');
+    }
     if (typeof body === 'string') {
         try {
             body = JSON.parse(body);
@@ -178,9 +193,11 @@ module.exports = async function handler(req, res) {
     });
 
     const trimmedApiKey = apiKey.trim();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
 
     try {
-        let result = await callGeminiModel(PRIMARY_MODEL, trimmedApiKey, requestPayload);
+        let result = await callGeminiModel(PRIMARY_MODEL, trimmedApiKey, requestPayload, controller.signal);
 
         if (!result.ok && FALLBACK_STATUS_CODES.has(result.status)) {
             console.warn(
@@ -188,7 +205,8 @@ module.exports = async function handler(req, res) {
             );
 
             const modelsRes = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmedApiKey)}`
+                `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmedApiKey)}`,
+                { signal: controller.signal }
             );
             const { data: modelsData, rawText: modelsRawText } = await parseResponseBody(modelsRes);
 
@@ -196,7 +214,7 @@ module.exports = async function handler(req, res) {
                 const fallbackModel = pickFallbackModel(modelsData?.models, PRIMARY_MODEL);
                 if (fallbackModel) {
                     console.warn(`[aksara-ai] Mencoba ulang dengan model aktif: ${fallbackModel}`);
-                    result = await callGeminiModel(fallbackModel, trimmedApiKey, requestPayload);
+                    result = await callGeminiModel(fallbackModel, trimmedApiKey, requestPayload, controller.signal);
                 } else {
                     console.warn('[aksara-ai] Tidak ditemukan model fallback generateContent lain yang aktif.');
                 }
@@ -209,7 +227,7 @@ module.exports = async function handler(req, res) {
                 );
                 console.warn(`[aksara-ai] Gagal mengambil daftar model (HTTP ${modelsRes.status}): ${listErrMsg}`);
                 if (modelsData?.error?.message) {
-                    return res.status(modelsRes.status || 502).json({
+                    return res.status(normalizeErrorStatus(modelsRes.status)).json({
                         error: 'Detail error: ' + listErrMsg
                     });
                 }
@@ -223,7 +241,7 @@ module.exports = async function handler(req, res) {
                 result.statusText,
                 result.rawText
             );
-            return res.status(result.status || 502).json({
+            return res.status(normalizeErrorStatus(result.status)).json({
                 error: 'Detail error: ' + errorMessage
             });
         }
@@ -237,9 +255,18 @@ module.exports = async function handler(req, res) {
 
         return res.status(200).json({ reply: replyText });
     } catch (error) {
+        const isTimeout = Boolean(controller.signal.aborted || (error && error.name === 'AbortError'));
+        if (isTimeout) {
+            console.error(`[aksara-ai] Gemini API timeout setelah ${GEMINI_TIMEOUT_MS}ms`);
+            return res.status(504).json({
+                error: 'Detail error: Permintaan ke Gemini API melebihi batas waktu 7,5 detik (timeout). Silakan coba kirim ulang sebentar lagi.'
+            });
+        }
         console.error('[aksara-ai] Error calling Gemini API:', error);
-        return res.status(504).json({
+        return res.status(502).json({
             error: 'Detail error: ' + (error?.message || 'Koneksi ke server Gemini API sedang terganggu.')
         });
+    } finally {
+        clearTimeout(timeoutId);
     }
 };
