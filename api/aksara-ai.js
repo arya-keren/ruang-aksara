@@ -1,11 +1,20 @@
 /**
  * Vercel Serverless Function — Aksara AI Bot
  * Endpoint: POST /api/aksara-ai
- * Model: gemini-2.5-flash (Gemini REST API dengan systemInstruction + contents)
+ * Model: Auto-fallback gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-2.0-flash (Gemini REST API dengan systemInstruction + contents)
  * Env Var: GEMINI_API_KEY
  */
 
-const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const GEMINI_MODELS = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash'
+];
+const FALLBACK_STATUS_CODES = new Set([429, 500, 502, 503]);
+
+function buildGeminiEndpoint(model) {
+    return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+}
 
 const SYSTEM_INSTRUCTION = `Kamu adalah Aksara AI, asisten kepenulisan kreatif yang ramah, suportif, dan inspiratif untuk siswa ekstrakurikuler Sastrakreasi di platform Ruang Aksara.
 Tugasmu:
@@ -78,66 +87,84 @@ module.exports = async function handler(req, res) {
         }
     ];
 
+    const requestPayload = JSON.stringify({
+        systemInstruction: {
+            parts: [{ text: SYSTEM_INSTRUCTION }]
+        },
+        contents,
+        generationConfig: {
+            temperature: 0.8,
+            topP: 0.92,
+            maxOutputTokens: 1024
+        }
+    });
+
     try {
-        const geminiRes = await fetch(GEMINI_ENDPOINT, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey.trim()
-            },
-            body: JSON.stringify({
-                systemInstruction: {
-                    parts: [{ text: SYSTEM_INSTRUCTION }]
+        for (let i = 0; i < GEMINI_MODELS.length; i++) {
+            const model = GEMINI_MODELS[i];
+            const isLastModel = i === GEMINI_MODELS.length - 1;
+
+            const geminiRes = await fetch(buildGeminiEndpoint(model), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey.trim()
                 },
-                contents,
-                generationConfig: {
-                    temperature: 0.8,
-                    topP: 0.92,
-                    maxOutputTokens: 1024
+                body: requestPayload
+            });
+
+            const data = await geminiRes.json().catch(() => ({}));
+
+            if (!geminiRes.ok) {
+                const status = geminiRes.status;
+                const errStatus = data?.error?.status || '';
+                const isRetryableError =
+                    FALLBACK_STATUS_CODES.has(status) ||
+                    errStatus === 'RESOURCE_EXHAUSTED' ||
+                    errStatus === 'UNAVAILABLE';
+
+                if (isRetryableError && !isLastModel) {
+                    console.warn(
+                        `[aksara-ai] Model ${model} gagal (HTTP ${status}${errStatus ? ` / ${errStatus}` : ''}), mencoba fallback ke model berikutnya...`
+                    );
+                    continue;
                 }
-            })
-        });
 
-        const data = await geminiRes.json().catch(() => ({}));
-
-        if (!geminiRes.ok) {
-            const status = geminiRes.status;
-            const errStatus = data?.error?.status || '';
-
-            if (status === 429 || errStatus === 'RESOURCE_EXHAUSTED') {
-                return res.status(429).json({
-                    error: 'Kuota Aksara AI sedang penuh untuk sementara. Coba lagi beberapa menit lagi ya!'
-                });
-            }
-            if (status === 503 || status === 500 || errStatus === 'UNAVAILABLE') {
-                return res.status(503).json({
-                    error: 'Server Aksara AI sedang sibuk. Silakan coba kirim ulang sebentar lagi.'
-                });
-            }
-            if (status === 401 || status === 403) {
+                if (status === 429 || errStatus === 'RESOURCE_EXHAUSTED') {
+                    return res.status(429).json({
+                        error: 'Kuota Aksara AI sedang penuh untuk sementara. Coba lagi beberapa menit lagi ya!'
+                    });
+                }
+                if (status === 503 || status === 502 || status === 500 || errStatus === 'UNAVAILABLE') {
+                    return res.status(503).json({
+                        error: 'Server Aksara AI sedang sibuk. Silakan coba kirim ulang sebentar lagi.'
+                    });
+                }
+                if (status === 401 || status === 403) {
+                    return res.status(502).json({
+                        error: 'Akses ke layanan Aksara AI sedang terkendala konfigurasi. Hubungi pengelola Ruang Aksara.'
+                    });
+                }
                 return res.status(502).json({
-                    error: 'Akses ke layanan Aksara AI sedang terkendala konfigurasi. Hubungi pengelola Ruang Aksara.'
+                    error: 'Maaf, Aksara AI sedang mengalami kendala memproses pesanmu. Silakan coba lagi.'
                 });
             }
-            return res.status(502).json({
-                error: 'Maaf, Aksara AI sedang mengalami kendala memproses pesanmu. Silakan coba lagi.'
-            });
+
+            const candidate = data?.candidates?.[0];
+            const parts = candidate?.content?.parts || [];
+            const replyText = parts
+                .map(p => (typeof p.text === 'string' ? p.text : ''))
+                .join('')
+                .trim();
+
+            if (!replyText) {
+                return res.status(200).json({
+                    reply: 'Maaf, saya belum bisa menyusun jawaban untuk pertanyaan tersebut. Coba ubah sedikit kalimatnya agar lebih spesifik ya!'
+                });
+            }
+
+            return res.status(200).json({ reply: replyText });
         }
-
-        const candidate = data?.candidates?.[0];
-        const parts = candidate?.content?.parts || [];
-        const replyText = parts
-            .map(p => (typeof p.text === 'string' ? p.text : ''))
-            .join('')
-            .trim();
-
-        if (!replyText) {
-            return res.status(200).json({
-                reply: 'Maaf, saya belum bisa menyusun jawaban untuk pertanyaan tersebut. Coba ubah sedikit kalimatnya agar lebih spesifik ya!'
-            });
-        }
-
-        return res.status(200).json({ reply: replyText });
     } catch (error) {
         console.error('[aksara-ai] Error calling Gemini API:', error);
         return res.status(504).json({
