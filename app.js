@@ -1531,12 +1531,24 @@ const appState = {
                 })
             });
 
-            const data = await response.json().catch(() => ({}));
+            const rawText = await response.text().catch(() => '');
+            let data = {};
+            if (rawText) {
+                try {
+                    data = JSON.parse(rawText);
+                } catch (e) {
+                    data = {};
+                }
+            }
             ui.removeChatbotTyping();
 
             if (!response.ok || data.error) {
-                const errMsg = data.error || 'Server Aksara AI sedang sibuk. Silakan coba lagi sebentar lagi ya!';
-                ui.appendChatMessage(escapeHtml(errMsg), 'bot');
+                const errMsg = data.error
+                    ? String(data.error)
+                    : (rawText.trim()
+                        ? `Detail error (HTTP ${response.status}): ${rawText.trim().slice(0, 300)}`
+                        : `Detail error: HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`);
+                ui.appendChatMessage(escapeHtml(errMsg).replace(/\n/g, '<br>'), 'bot');
             } else if (data.reply) {
                 this.chatHistory.push({ role: 'user', text });
                 this.chatHistory.push({ role: 'model', text: data.reply });
@@ -1556,9 +1568,10 @@ const appState = {
         } catch (error) {
             ui.removeChatbotTyping();
             const isLocalFile = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
+            const detail = error && error.message ? ` (${escapeHtml(error.message)})` : '';
             const friendlyMsg = isLocalFile
                 ? `Aksara AI membutuhkan server aktif (hosting PHP sekolah untuk <code>aksara-ai.php</code> atau deploy Vercel untuk <code>/api/aksara-ai</code>). Endpoint aktif: <code>${escapeHtml(AI_API_ENDPOINT)}</code>.`
-                : 'Koneksi ke server Aksara AI terganggu. Pastikan internet aktif dan coba lagi sebentar lagi ya!';
+                : `Koneksi ke server Aksara AI terganggu${detail}. Pastikan internet aktif dan coba lagi sebentar lagi ya!`;
             ui.appendChatMessage(friendlyMsg, 'bot');
         } finally {
             this.isChatSending = false;

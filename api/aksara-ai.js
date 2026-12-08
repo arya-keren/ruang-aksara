@@ -1,19 +1,97 @@
 /**
  * Vercel Serverless Function — Aksara AI Bot
  * Endpoint: POST /api/aksara-ai
- * Model: Auto-fallback gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-2.0-flash (Gemini REST API dengan systemInstruction + contents)
+ * Model: Utama gemini-2.5-flash + auto-discover model aktif via ListModels saat fallback
  * Env Var: GEMINI_API_KEY
  */
 
-const GEMINI_MODELS = [
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.0-flash'
-];
-const FALLBACK_STATUS_CODES = new Set([429, 500, 502, 503]);
+const PRIMARY_MODEL = 'gemini-2.5-flash';
+const FALLBACK_STATUS_CODES = new Set([404, 429, 500, 502, 503]);
 
-function buildGeminiEndpoint(model) {
-    return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+function buildGeminiEndpoint(modelName) {
+    const normalized = String(modelName || '').replace(/^models\//, '');
+    return `https://generativelanguage.googleapis.com/v1beta/models/${normalized}:generateContent`;
+}
+
+async function parseResponseBody(res) {
+    const rawText = await res.text().catch(() => '');
+    if (!rawText) return { data: {}, rawText: '' };
+    try {
+        return { data: JSON.parse(rawText), rawText };
+    } catch (e) {
+        return { data: {}, rawText };
+    }
+}
+
+function extractGoogleErrorMessage(data, status, statusText, rawText) {
+    const googleMsg = data?.error?.message;
+    if (googleMsg && String(googleMsg).trim()) {
+        return String(googleMsg).trim();
+    }
+    const googleStatus = data?.error?.status;
+    if (googleStatus && String(googleStatus).trim()) {
+        return `${googleStatus} (HTTP ${status})`;
+    }
+    if (rawText && rawText.trim()) {
+        return `HTTP ${status}: ${rawText.trim().slice(0, 300)}`;
+    }
+    return `HTTP ${status}${statusText ? ` ${statusText}` : ''}`;
+}
+
+function pickFallbackModel(models, excludeModel) {
+    if (!Array.isArray(models)) return null;
+
+    const excludeNormalized = String(excludeModel || '').replace(/^models\//, '').toLowerCase();
+    const candidates = models
+        .filter(m =>
+            m &&
+            typeof m.name === 'string' &&
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent')
+        )
+        .map(m => m.name.replace(/^models\//, '').trim())
+        .filter(name => name && name.toLowerCase() !== excludeNormalized);
+
+    if (candidates.length === 0) return null;
+
+    const isFlashOrLite = (name) => /flash|lite/i.test(name);
+    const isSpecializedNonChat = (name) =>
+        /(-tts|-image|image-generation|-audio|native-audio|computer-use|robotics|deep-research|embedding)/i.test(name);
+
+    return (
+        candidates.find(name => isFlashOrLite(name) && !isSpecializedNonChat(name)) ||
+        candidates.find(name => isFlashOrLite(name)) ||
+        candidates.find(name => !isSpecializedNonChat(name)) ||
+        candidates[0]
+    );
+}
+
+async function callGeminiModel(modelName, trimmedApiKey, requestPayload) {
+    const geminiRes = await fetch(buildGeminiEndpoint(modelName), {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': trimmedApiKey
+        },
+        body: requestPayload
+    });
+    const { data, rawText } = await parseResponseBody(geminiRes);
+    return {
+        ok: geminiRes.ok,
+        status: geminiRes.status,
+        statusText: geminiRes.statusText,
+        data,
+        rawText
+    };
+}
+
+function extractReplyText(data) {
+    const candidate = data?.candidates?.[0];
+    const parts = candidate?.content?.parts || [];
+    return parts
+        .map(p => (typeof p.text === 'string' ? p.text : ''))
+        .join('')
+        .trim();
 }
 
 const SYSTEM_INSTRUCTION = `Kamu adalah Aksara AI, asisten kepenulisan kreatif yang ramah, suportif, dan inspiratif untuk siswa ekstrakurikuler Sastrakreasi di platform Ruang Aksara.
@@ -99,76 +177,69 @@ module.exports = async function handler(req, res) {
         }
     });
 
+    const trimmedApiKey = apiKey.trim();
+
     try {
-        for (let i = 0; i < GEMINI_MODELS.length; i++) {
-            const model = GEMINI_MODELS[i];
-            const isLastModel = i === GEMINI_MODELS.length - 1;
+        let result = await callGeminiModel(PRIMARY_MODEL, trimmedApiKey, requestPayload);
 
-            const geminiRes = await fetch(buildGeminiEndpoint(model), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey.trim()
-                },
-                body: requestPayload
-            });
+        if (!result.ok && FALLBACK_STATUS_CODES.has(result.status)) {
+            console.warn(
+                `[aksara-ai] Model ${PRIMARY_MODEL} gagal (HTTP ${result.status}), mengambil daftar model aktif untuk fallback...`
+            );
 
-            const data = await geminiRes.json().catch(() => ({}));
+            const modelsRes = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmedApiKey)}`
+            );
+            const { data: modelsData, rawText: modelsRawText } = await parseResponseBody(modelsRes);
 
-            if (!geminiRes.ok) {
-                const status = geminiRes.status;
-                const errStatus = data?.error?.status || '';
-                const isRetryableError =
-                    FALLBACK_STATUS_CODES.has(status) ||
-                    errStatus === 'RESOURCE_EXHAUSTED' ||
-                    errStatus === 'UNAVAILABLE';
-
-                if (isRetryableError && !isLastModel) {
-                    console.warn(
-                        `[aksara-ai] Model ${model} gagal (HTTP ${status}${errStatus ? ` / ${errStatus}` : ''}), mencoba fallback ke model berikutnya...`
-                    );
-                    continue;
+            if (modelsRes.ok) {
+                const fallbackModel = pickFallbackModel(modelsData?.models, PRIMARY_MODEL);
+                if (fallbackModel) {
+                    console.warn(`[aksara-ai] Mencoba ulang dengan model aktif: ${fallbackModel}`);
+                    result = await callGeminiModel(fallbackModel, trimmedApiKey, requestPayload);
+                } else {
+                    console.warn('[aksara-ai] Tidak ditemukan model fallback generateContent lain yang aktif.');
                 }
-
-                if (status === 429 || errStatus === 'RESOURCE_EXHAUSTED') {
-                    return res.status(429).json({
-                        error: 'Kuota Aksara AI sedang penuh untuk sementara. Coba lagi beberapa menit lagi ya!'
+            } else {
+                const listErrMsg = extractGoogleErrorMessage(
+                    modelsData,
+                    modelsRes.status,
+                    modelsRes.statusText,
+                    modelsRawText
+                );
+                console.warn(`[aksara-ai] Gagal mengambil daftar model (HTTP ${modelsRes.status}): ${listErrMsg}`);
+                if (modelsData?.error?.message) {
+                    return res.status(modelsRes.status || 502).json({
+                        error: 'Detail error: ' + listErrMsg
                     });
                 }
-                if (status === 503 || status === 502 || status === 500 || errStatus === 'UNAVAILABLE') {
-                    return res.status(503).json({
-                        error: 'Server Aksara AI sedang sibuk. Silakan coba kirim ulang sebentar lagi.'
-                    });
-                }
-                if (status === 401 || status === 403) {
-                    return res.status(502).json({
-                        error: 'Akses ke layanan Aksara AI sedang terkendala konfigurasi. Hubungi pengelola Ruang Aksara.'
-                    });
-                }
-                return res.status(502).json({
-                    error: 'Maaf, Aksara AI sedang mengalami kendala memproses pesanmu. Silakan coba lagi.'
-                });
             }
-
-            const candidate = data?.candidates?.[0];
-            const parts = candidate?.content?.parts || [];
-            const replyText = parts
-                .map(p => (typeof p.text === 'string' ? p.text : ''))
-                .join('')
-                .trim();
-
-            if (!replyText) {
-                return res.status(200).json({
-                    reply: 'Maaf, saya belum bisa menyusun jawaban untuk pertanyaan tersebut. Coba ubah sedikit kalimatnya agar lebih spesifik ya!'
-                });
-            }
-
-            return res.status(200).json({ reply: replyText });
         }
+
+        if (!result.ok) {
+            const errorMessage = extractGoogleErrorMessage(
+                result.data,
+                result.status,
+                result.statusText,
+                result.rawText
+            );
+            return res.status(result.status || 502).json({
+                error: 'Detail error: ' + errorMessage
+            });
+        }
+
+        const replyText = extractReplyText(result.data);
+        if (!replyText) {
+            return res.status(200).json({
+                reply: 'Maaf, saya belum bisa menyusun jawaban untuk pertanyaan tersebut. Coba ubah sedikit kalimatnya agar lebih spesifik ya!'
+            });
+        }
+
+        return res.status(200).json({ reply: replyText });
     } catch (error) {
         console.error('[aksara-ai] Error calling Gemini API:', error);
         return res.status(504).json({
-            error: 'Koneksi ke server Aksara AI sedang terganggu. Coba lagi sebentar lagi ya!'
+            error: 'Detail error: ' + (error?.message || 'Koneksi ke server Gemini API sedang terganggu.')
         });
     }
 };
