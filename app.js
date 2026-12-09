@@ -3314,12 +3314,7 @@ const ui = {
     syncEditorBackLabel() {
         const labelEl = document.getElementById('editor-back-label');
         if (!labelEl) return;
-        const map = {
-            karya: 'Karya Saya',
-            logbook: 'Logbook',
-            detail: 'Detail Karya'
-        };
-        labelEl.innerText = map[this.editorReturnSection] || 'Ruang Aksara';
+        labelEl.innerText = 'Karya Saya';
     },
 
     syncEditorPaperThemeUI() {
@@ -3384,7 +3379,7 @@ const ui = {
                 'ql-blockquote': 'Kutipan (Quote)',
                 'ql-list': 'Daftar Angka',
                 'ql-clean': 'Hapus Format',
-                'ql-header': 'Heading / Sub-bab (untuk Peta ToC)'
+                'ql-header': 'Heading / Sub-bab (untuk Alur & Sub-bab)'
             };
 
             document.querySelectorAll('.ql-toolbar button, .ql-toolbar .ql-picker').forEach(el => {
@@ -4101,6 +4096,11 @@ const ui = {
         appState.saveWork(w);
     },
 
+    closeEditorToKarya() {
+        this.editorReturnSection = 'karya';
+        this.closeEditor(true);
+    },
+
     closeEditor(navigateBack = true) {
         clearTimeout(this.saveTimeout);
         this.closeEditorSidebarMobile(true);
@@ -4136,7 +4136,7 @@ const ui = {
                     <div class="w-10 h-10 bg-white/5 border border-white/10 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-400">
                         <i class="fa-solid fa-heading"></i>
                     </div>
-                    <p class="text-[11px] text-slate-400 italic">Gunakan Heading (H1/H2) di dalam bab untuk membuat sub-navigasi otomatis.</p>
+                    <p class="text-[11px] text-slate-400 italic">Gunakan Heading (H1/H2) di dalam bab untuk memetakan alur adegan secara otomatis.</p>
                 </div>`;
             return;
         }
@@ -4939,6 +4939,9 @@ const ui = {
                 <i class="fa-solid fa-plus mr-1"></i>Bab Baru
             </button>` : '');
 
+        // Populate dropdown Target Bab Tujuan untuk impor MS Word (.docx)
+        this.populateLogbookDocxTargets(w);
+
         // Outline per chapter + general outline notes
         document.getElementById('btn-mentor-comment-outline').classList.toggle('hidden', !isStaff);
         document.getElementById('btn-save-outline').classList.toggle('hidden', !isOwner && !appState.isDev(appState.currentUser));
@@ -5009,40 +5012,90 @@ const ui = {
         this.showToast('Outline novel berhasil disimpan!');
     },
 
+    populateLogbookDocxTargets(w) {
+        const selectEl = document.getElementById('logbook-docx-target');
+        if (!selectEl || !w) return;
+        const chapters = Array.isArray(w.chapters) ? w.chapters : [];
+        const nextBabNum = chapters.filter(c => c.type !== 'prolog').length + 1;
+
+        const chapterOptions = chapters.map((ch, idx) =>
+            `<option value="${idx}">${escapeHtml(ch.title)} (${formatNumberId(ch.wordCount || 0)} kata)</option>`
+        ).join('');
+        const newOption = `<option value="__new__">+ Buat Bab Baru Otomatis (Bab ${nextBabNum})</option>`;
+        selectEl.innerHTML = chapterOptions + newOption;
+
+        if (
+            appState.activeStoryId === w.id &&
+            appState.activeChapterIdx >= 0 &&
+            appState.activeChapterIdx < chapters.length
+        ) {
+            selectEl.value = String(appState.activeChapterIdx);
+        } else {
+            selectEl.value = '__new__';
+        }
+    },
+
     importDocxFromLogbook(mode) {
-        const w = appState.works.find(x => x.id === appState.activeLogbookWorkId);
+        const workId = appState.activeLogbookWorkId;
+        const w = appState.works.find(x => x.id === workId);
         if (!w || w.authorUser !== appState.currentUser.username) {
             return this.showToast('Hanya pemilik karya yang dapat mengimpor naskah.');
         }
         const f = document.getElementById('logbook-docx-file');
         if (!f || f.files.length === 0) return this.showToast('Pilih berkas .docx terlebih dahulu.');
         if (typeof mammoth === 'undefined') return this.showToast('Library pengurai MS Word belum termuat.');
+
+        const targetSelect = document.getElementById('logbook-docx-target');
+        const targetVal = targetSelect ? targetSelect.value : '__new__';
+
         const r = new FileReader();
         r.onload = (e) => {
             mammoth.convertToHtml({ arrayBuffer: e.target.result }).then(async res => {
-                const nw = normalizeWork(w);
-                if (nw.chapters.length === 0) {
-                    nw.allowEmptyChapters = false;
-                    nw.chapters.push({
+                const freshRaw = appState.works.find(x => x.id === workId) || w;
+                const nw = normalizeWork(freshRaw);
+                const importedHtml = res.value || '';
+                const parsedIdx = targetVal === '__new__' ? -1 : parseInt(targetVal, 10);
+                const useNewChapter =
+                    targetVal === '__new__' ||
+                    isNaN(parsedIdx) ||
+                    parsedIdx < 0 ||
+                    parsedIdx >= nw.chapters.length;
+
+                let targetTitle = '';
+                if (useNewChapter) {
+                    const nextBabNum = nw.chapters.filter(c => c.type !== 'prolog').length + 1;
+                    const newCh = {
                         id: 'bab-' + Date.now(),
                         type: 'bab',
-                        title: 'Bab 1',
-                        content: '',
+                        title: `Bab ${nextBabNum}`,
+                        content: importedHtml,
                         outline: '',
-                        wordCount: 0,
+                        wordCount: countWordsFromHtml(importedHtml),
                         updatedAt: Date.now(),
                         history: []
-                    });
+                    };
+                    nw.allowEmptyChapters = false;
+                    nw.chapters.push(newCh);
+                    targetTitle = newCh.title;
+                } else {
+                    const targetCh = nw.chapters[parsedIdx];
+                    this.recordChapterSnapshot(targetCh, 'Sebelum Impor .docx', false);
+                    if (mode === 'append') {
+                        const existingHtml = (targetCh.content || '').trim();
+                        targetCh.content = existingHtml ? (existingHtml + '<p><br></p>' + importedHtml) : importedHtml;
+                    } else {
+                        targetCh.content = importedHtml;
+                    }
+                    targetCh.wordCount = countWordsFromHtml(targetCh.content);
+                    targetCh.updatedAt = Date.now();
+                    targetTitle = targetCh.title;
                 }
-                const lastIdx = nw.chapters.length - 1;
-                const targetCh = nw.chapters[lastIdx];
-                targetCh.content = mode === 'append' ? (targetCh.content + '<p><br></p>' + res.value) : res.value;
-                targetCh.wordCount = countWordsFromHtml(targetCh.content);
-                targetCh.updatedAt = Date.now();
+
                 await appState.saveWork(nw);
                 f.value = '';
+                this.renderWorks();
                 this.renderLogbookDashboard();
-                this.showToast(`Naskah Word berhasil diimpor ke ${targetCh.title}!`);
+                this.showToast(`Berhasil mengimpor naskah ke ${targetTitle}`);
             }).catch(() => this.showToast('Gagal mengurai file Word.'));
         };
         r.readAsArrayBuffer(f.files[0]);

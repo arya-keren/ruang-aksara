@@ -664,13 +664,15 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
     color: #94a3b8;
 }
 
-.a4-paper.light-paper #btn-editor-history {
+.a4-paper.light-paper #btn-editor-history,
+.a4-paper.light-paper #btn-editor-canvas-back {
     background: rgba(15, 23, 42, 0.06);
     border-color: rgba(15, 23, 42, 0.16);
     color: #334155;
 }
 
-.a4-paper.light-paper #btn-editor-history:hover {
+.a4-paper.light-paper #btn-editor-history:hover,
+.a4-paper.light-paper #btn-editor-canvas-back:hover {
     background: rgba(15, 23, 42, 0.12);
     color: #0f172a;
 }

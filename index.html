@@ -910,14 +910,24 @@
                                         class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1.5 transition">
                                         <i class="fa-solid fa-caret-right"></i> Atau unggah berkas MS Word (.docx)
                                     </button>
-                                    <div id="logbook-docx-panel" class="hidden mt-3 space-y-2">
+                                    <div id="logbook-docx-panel" class="hidden mt-3 space-y-2.5">
+                                        <div>
+                                            <label for="logbook-docx-target"
+                                                class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                                                <i class="fa-solid fa-bullseye mr-1"></i>Target Bab Tujuan
+                                            </label>
+                                            <select id="logbook-docx-target"
+                                                class="w-full px-2.5 py-2 dark-input rounded-lg text-[11px] font-semibold">
+                                                <option value="__new__">+ Buat Bab Baru Otomatis (Bab 1)</option>
+                                            </select>
+                                        </div>
                                         <input type="file" id="logbook-docx-file" accept=".docx"
                                             class="w-full text-[11px] text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-slate-700 file:text-white cursor-pointer">
                                         <div class="flex gap-2">
-                                            <button onclick="window.ui.importDocxFromLogbook('replace')"
+                                            <button type="button" onclick="window.ui.importDocxFromLogbook('replace')"
                                                 class="flex-1 bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 py-1.5 rounded-lg text-[11px] font-bold transition">Impor
                                                 (Replace)</button>
-                                            <button onclick="window.ui.importDocxFromLogbook('append')"
+                                            <button type="button" onclick="window.ui.importDocxFromLogbook('append')"
                                                 class="flex-1 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/25 py-1.5 rounded-lg text-[11px] font-bold transition">Impor
                                                 (Append)</button>
                                         </div>
@@ -1090,11 +1100,11 @@
                 <!-- Header Editor -->
                 <div class="editor-header-sticky">
                     <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-                        <button id="btn-editor-back" onclick="window.ui.closeEditor()"
+                        <button id="btn-editor-back" onclick="window.ui.closeEditorToKarya()"
                             class="bg-white/5 hover:bg-white/10 border border-slate-700/80 text-slate-100 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 text-xs transition shrink-0"
-                            title="Simpan dan kembali">
-                            <i class="fa-solid fa-chevron-left text-amber-300 text-[10px]"></i>
-                            <span id="editor-back-label" class="truncate max-w-[110px] sm:max-w-none">Karya Saya</span>
+                            title="Simpan dan kembali ke Karya Saya">
+                            <i class="fa-solid fa-arrow-left text-amber-300 text-[11px]"></i>
+                            <span id="editor-back-label" class="truncate max-w-[125px] sm:max-w-none">Karya Saya</span>
                         </button>
                         <button onclick="window.ui.toggleEditorToc()"
                             class="hidden md:flex bg-white/5 hover:bg-white/10 text-slate-200 border border-slate-700/80 px-3 py-1.5 rounded-xl font-bold items-center gap-2 text-xs transition shrink-0"
@@ -1168,7 +1178,7 @@
                                 </button>
                                 <button id="editor-tab-btn-toc" onclick="window.ui.switchEditorSidebarTab('toc')"
                                     class="flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">
-                                    Peta ToC
+                                    Alur &amp; Sub-bab
                                 </button>
                             </div>
                             <button onclick="window.ui.closeEditorSidebarMobile()"
@@ -1219,7 +1229,16 @@
                         <div class="a4-paper relative" id="editor-paper">
                             <!-- Active Chapter Editor Shell -->
                             <div id="editor-active-chapter-shell">
-                                <div class="editor-paper-head px-4 sm:px-7 pt-5 pb-4 rounded-t-2xl">
+                                <div class="editor-paper-head px-4 sm:px-7 pt-4 sm:pt-5 pb-4 rounded-t-2xl">
+                                    <div class="mb-3 flex items-center justify-between gap-2">
+                                        <button type="button" id="btn-editor-canvas-back"
+                                            onclick="window.ui.closeEditorToKarya()"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/85 hover:bg-slate-700/90 border border-slate-700/80 text-slate-200 hover:text-amber-300 text-xs font-bold transition"
+                                            title="Simpan dan kembali ke daftar Karya Saya">
+                                            <i class="fa-solid fa-arrow-left text-amber-300 text-[11px]"></i>
+                                            <span>Kembali ke Karya Saya</span>
+                                        </button>
+                                    </div>
                                     <input type="text" id="editor-judul-display" readonly
                                         class="w-full text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] border-none outline-none bg-transparent mb-2"
                                         value="Judul Cerita">
