@@ -440,14 +440,16 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
 }
 
 /* ==========================================================================
-   EDITOR WORKSPACE (Cozy A4 Writing Studio)
+   EDITOR WORKSPACE (Unified Dark Modern Writing Studio)
    ========================================================================== */
 .a4-workspace {
-    background: #0c101a;
+    background: #0b101b;
     padding: 0;
-    min-height: 100vh;
+    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
 }
 
 .a4-workspace.active {
@@ -455,38 +457,64 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
 }
 
 .editor-header-sticky {
-    position: sticky;
-    top: 0;
-    z-index: 60;
+    position: relative;
+    flex-shrink: 0;
+    z-index: 40;
     background: #090d16;
-    border-bottom: 1px solid rgba(226, 217, 200, 0.12);
-    padding: 0 16px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    padding: 0 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    height: 62px;
-    transition: all 0.3s ease-out;
+    height: 58px;
+    gap: 8px;
+    transition: all 0.25s ease-out;
 }
 
-/* Quill Toolbar Floating Pill */
-.ql-toolbar.ql-snow {
-    border: 1px solid rgba(226, 217, 200, 0.18) !important;
-    border-radius: 9999px !important;
+@media (min-width: 768px) {
+    .editor-header-sticky {
+        padding: 0 18px;
+        height: 60px;
+    }
+}
+
+/* Editor Sidebar (Flexbox vertikal penuh: header -> scroll daftar bab -> footer outline) */
+.editor-sidebar-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: #0b1220;
+    border-right: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+/* Quill Toolbar menyatu di bagian atas kotak editor */
+.a4-paper .ql-toolbar.ql-snow {
+    border: none !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+    border-radius: 0 !important;
     position: sticky;
-    top: 14px;
-    background: #131b2c !important;
-    z-index: 70;
-    padding: 7px 20px !important;
+    top: 0;
+    background: #0b1220 !important;
+    z-index: 25;
+    padding: 8px 14px !important;
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
-    gap: 8px;
-    width: max-content;
-    max-width: 96%;
-    margin: 0 auto 24px auto;
-    box-shadow: 0 12px 30px rgba(2, 6, 23, 0.55);
-    transition: all 0.3s ease-out;
+    gap: 6px;
+    width: 100%;
+    margin: 0 !important;
+    box-shadow: none;
+    transition: background-color 0.25s ease-out, border-color 0.25s ease-out;
+}
+
+@media (min-width: 768px) {
+    .a4-paper .ql-toolbar.ql-snow {
+        padding: 9px 28px !important;
+        gap: 8px;
+    }
 }
 
 .ql-toolbar .ql-formats {
@@ -497,16 +525,16 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
 }
 
 .ql-snow .ql-stroke {
-    stroke: #e2dfd8 !important;
+    stroke: #cbd5e1 !important;
 }
 
 .ql-snow .ql-fill,
 .ql-snow .ql-stroke.ql-fill {
-    fill: #e2dfd8 !important;
+    fill: #cbd5e1 !important;
 }
 
 .ql-snow .ql-picker {
-    color: #e2dfd8 !important;
+    color: #cbd5e1 !important;
 }
 
 .ql-snow.ql-toolbar button:hover .ql-stroke,
@@ -529,16 +557,16 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
 }
 
 .ql-snow .ql-picker-options {
-    background-color: #131b2c !important;
-    border-radius: 14px !important;
-    box-shadow: 0 16px 35px rgba(2, 6, 23, 0.72) !important;
-    border: 1px solid rgba(226, 217, 200, 0.18) !important;
+    background-color: #0f172a !important;
+    border-radius: 12px !important;
+    box-shadow: 0 16px 35px rgba(2, 6, 23, 0.78) !important;
+    border: 1px solid rgba(148, 163, 184, 0.22) !important;
     z-index: 100 !important;
     padding: 8px 0 !important;
 }
 
 .ql-snow .ql-picker-item {
-    color: #e2dfd8 !important;
+    color: #e2e8f0 !important;
 }
 
 .ql-snow .ql-picker-item:hover,
@@ -546,40 +574,140 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
     color: #f5c451 !important;
 }
 
-/* Cozy A4 Paper (Warm Off-White Classic & Cozy Night Paper) */
+/* Unified Dark Writing Sheet (Default) */
 .a4-paper {
-    background: #fcfaf7;
-    color: #1e293b;
-    max-width: 820px;
-    margin: 0 auto 110px auto;
-    min-height: 1080px;
-    box-shadow: 0 24px 60px rgba(2, 6, 23, 0.6), 0 0 0 1px rgba(255, 250, 240, 0.1);
-    padding: 36px 24px;
-    border-radius: 18px;
-    flex-grow: 1;
+    background: #0f172a;
+    color: #f1f5f9;
+    max-width: 860px;
+    margin: 0 auto 36px auto;
+    min-height: calc(100% - 24px);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    box-shadow: 0 20px 50px rgba(2, 6, 23, 0.55);
+    padding: 0;
+    border-radius: 16px;
     width: 100%;
-    transition: background-color 0.3s ease-out, color 0.3s ease-out;
+    transition: background-color 0.25s ease-out, color 0.25s ease-out, border-color 0.25s ease-out;
+}
+
+.a4-paper #editor-judul-display {
+    color: #f5c451;
+}
+
+.a4-paper #editor-chapter-title {
+    color: #f1f5f9;
+}
+
+.a4-paper #editor-chapter-title::placeholder {
+    color: #64748b;
+}
+
+.a4-paper .ql-editor {
+    color: #f1f5f9;
+    min-height: 460px;
+    padding: 22px 18px 48px 18px;
 }
 
 @media (min-width: 768px) {
-    .a4-paper {
-        padding: 52px 64px;
+    .a4-paper .ql-editor {
+        min-height: 580px;
+        padding: 32px 44px 64px 44px;
     }
 }
 
-.a4-paper.dark-paper {
-    background: #131926;
-    color: #f3f0e8;
-    box-shadow: 0 24px 60px rgba(2, 6, 23, 0.78), 0 0 0 1px rgba(226, 217, 200, 0.14);
-}
-
-.a4-paper.dark-paper #editor-judul-display,
-.a4-paper.dark-paper #editor-chapter-title {
-    color: #f3f0e8;
-}
-
-.a4-paper.dark-paper .ql-editor.ql-blank::before {
+.a4-paper .ql-editor.ql-blank::before {
     color: #64748b !important;
+    font-style: italic;
+    left: 18px !important;
+    right: 18px !important;
+}
+
+@media (min-width: 768px) {
+    .a4-paper .ql-editor.ql-blank::before {
+        left: 44px !important;
+        right: 44px !important;
+    }
+}
+
+.a4-paper .ql-editor h1,
+.a4-paper .ql-editor h2 {
+    color: #f8fafc;
+}
+
+.a4-paper .ql-editor blockquote {
+    border-left: 3px solid #f59e0b !important;
+    color: #cbd5e1;
+    padding-left: 14px;
+}
+
+/* Optional Light Paper Mode */
+.a4-paper.light-paper {
+    background: #fcfaf7;
+    color: #1e293b;
+    border-color: rgba(148, 163, 184, 0.35);
+    box-shadow: 0 20px 50px rgba(2, 6, 23, 0.45);
+}
+
+.a4-paper.light-paper .editor-paper-head {
+    background: #f5f1ea;
+    border-color: rgba(148, 163, 184, 0.25);
+}
+
+.a4-paper.light-paper #editor-judul-display {
+    color: #b45309;
+}
+
+.a4-paper.light-paper #editor-chapter-title {
+    color: #0f172a;
+}
+
+.a4-paper.light-paper #editor-chapter-title::placeholder {
+    color: #94a3b8;
+}
+
+.a4-paper.light-paper #btn-editor-history {
+    background: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.16);
+    color: #334155;
+}
+
+.a4-paper.light-paper #btn-editor-history:hover {
+    background: rgba(15, 23, 42, 0.12);
+    color: #0f172a;
+}
+
+.a4-paper.light-paper .ql-toolbar.ql-snow {
+    background: #f3eee5 !important;
+    border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+.a4-paper.light-paper .ql-snow .ql-stroke {
+    stroke: #334155 !important;
+}
+
+.a4-paper.light-paper .ql-snow .ql-fill,
+.a4-paper.light-paper .ql-snow .ql-stroke.ql-fill {
+    fill: #334155 !important;
+}
+
+.a4-paper.light-paper .ql-snow .ql-picker {
+    color: #334155 !important;
+}
+
+.a4-paper.light-paper .ql-editor {
+    color: #1e293b;
+}
+
+.a4-paper.light-paper .ql-editor h1,
+.a4-paper.light-paper .ql-editor h2 {
+    color: #0f172a;
+}
+
+.a4-paper.light-paper .ql-editor blockquote {
+    color: #475569;
+}
+
+.a4-paper.light-paper .ql-editor.ql-blank::before {
+    color: #94a3b8 !important;
 }
 
 .ql-container.ql-snow {
@@ -587,11 +715,6 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
     font-family: 'Merriweather', serif;
     font-size: 16px;
     line-height: 1.9;
-    padding-top: 8px;
-}
-
-.ql-editor {
-    min-height: 760px;
 }
 
 .ql-editor h1 {
@@ -606,23 +729,20 @@ input[type="date"].dark-input::-webkit-calendar-picker-indicator {
     margin-bottom: 0.5em;
 }
 
-.floating-word-count {
-    position: fixed;
-    bottom: 24px;
-    left: 20px;
-    z-index: 75;
-    background: #131b2c;
-    padding: 9px 18px;
-    border-radius: 9999px;
-    border: 1px solid rgba(226, 217, 200, 0.18);
-    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.6);
-    font-weight: 700;
-    font-size: 12px;
-    color: #e2dfd8;
+/* Static Editor Footer Bar (tidak melayang / tidak menimpa sidebar) */
+.editor-footer-bar {
+    flex-shrink: 0;
+    background: #090d16;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    padding: 8px 16px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    transition: all 0.3s ease-out;
+    justify-content: space-between;
+    gap: 12px;
+    font-weight: 700;
+    font-size: 12px;
+    color: #cbd5e1;
+    z-index: 30;
 }
 
 /* ==========================================================================

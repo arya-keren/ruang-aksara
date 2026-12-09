@@ -184,7 +184,9 @@ const normalizeWork = (w) => {
     }
 
     // Pastikan setiap novel memiliki struktur chapters (Prolog & Bab)
-    if (!Array.isArray(copy.chapters) || copy.chapters.length === 0) {
+    copy.allowEmptyChapters = Boolean(copy.allowEmptyChapters);
+    const hasLegacyContent = typeof copy.content === 'string' && copy.content.trim().length > 0;
+    if (!Array.isArray(copy.chapters) || (copy.chapters.length === 0 && !copy.allowEmptyChapters && hasLegacyContent)) {
         const legacyContent = copy.content || '';
         copy.chapters = [{
             id: 'bab-1',
@@ -193,7 +195,8 @@ const normalizeWork = (w) => {
             content: legacyContent,
             outline: '',
             wordCount: countWordsFromHtml(legacyContent),
-            updatedAt: copy.updatedAt
+            updatedAt: copy.updatedAt,
+            history: []
         }];
     } else {
         copy.chapters = copy.chapters.map((ch, idx) => ({
@@ -203,7 +206,18 @@ const normalizeWork = (w) => {
             content: ch.content || '',
             outline: ch.outline || '',
             wordCount: typeof ch.wordCount === 'number' ? ch.wordCount : countWordsFromHtml(ch.content || ''),
-            updatedAt: ch.updatedAt || copy.updatedAt
+            updatedAt: ch.updatedAt || copy.updatedAt,
+            history: Array.isArray(ch.history)
+                ? ch.history.slice(0, 15).map((h, hIdx) => ({
+                    id: h.id || `rev-${h.savedAt || Date.now()}-${hIdx}`,
+                    savedAt: Number(h.savedAt) || copy.updatedAt,
+                    reason: h.reason || 'Otomatis',
+                    title: h.title || ch.title || '',
+                    outline: h.outline || '',
+                    content: h.content || '',
+                    wordCount: typeof h.wordCount === 'number' ? h.wordCount : countWordsFromHtml(h.content || '')
+                }))
+                : []
         }));
     }
 
@@ -1633,7 +1647,8 @@ const ui = {
     cropper: null,
     observer: null,
     isWriterMode: false,
-    isEditorDarkPaper: false,
+    isEditorDarkPaper: true,
+    isEditorMobileDrawerOpen: false,
     currentSection: 'beranda',
     previousSection: 'beranda',
     editorReturnSection: 'karya',
@@ -2687,6 +2702,36 @@ const ui = {
             </button>
         `;
 
+        // Bagian Daftar Bab interaktif + tombol "+ Tambah Bab" khusus kartu di halaman "Karya Saya"
+        const karyaChaptersSection = (isOwner && context === 'karya') ? `
+            <div onclick="event.stopPropagation()" class="mb-3.5 pt-3 border-t border-white/10">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <i class="fa-solid fa-book-open text-amber-400/80"></i> Daftar Bab
+                    </span>
+                    <span class="text-[10px] text-slate-500 font-semibold">${totalBab} bagian</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto pr-0.5">
+                    ${w.chapters.map((ch, idx) => `
+                        <button type="button"
+                            onclick="event.stopPropagation(); window.ui.editorReturnSection='karya'; window.ui.openEditorForWork(${w.id}, ${idx})"
+                            title="Buka ${escapeHtml(ch.title)} di editor (${formatNumberId(ch.wordCount)} kata)"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center gap-1 max-w-[140px] ${ch.type === 'prolog'
+                                ? 'bg-amber-400/12 hover:bg-amber-400/25 text-amber-200 border border-amber-400/30'
+                                : 'bg-slate-800/85 hover:bg-slate-700/90 text-slate-200 hover:text-white border border-slate-700/80 hover:border-amber-400/40'}">
+                            ${ch.type === 'prolog' ? '<i class="fa-solid fa-feather text-[9px] text-amber-300 shrink-0"></i>' : ''}
+                            <span class="truncate">${escapeHtml(ch.title)}</span>
+                        </button>
+                    `).join('')}
+                    <button type="button"
+                        onclick="event.stopPropagation(); window.ui.quickAddChapterAndOpenEditor(${w.id})"
+                        class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500/15 hover:bg-emerald-500/28 text-emerald-300 border border-emerald-400/35 transition active:scale-95 flex items-center gap-1 shrink-0">
+                        <i class="fa-solid fa-plus text-[9px]"></i> Tambah Bab
+                    </button>
+                </div>
+            </div>
+        ` : '';
+
         return `
             <div onclick="window.ui.openNovelDetail(${w.id})"
                 class="glass-panel rounded-3xl p-4 md:p-5 glass-panel-hover flex flex-col h-full group reveal cursor-pointer overflow-hidden min-w-0">
@@ -2721,6 +2766,8 @@ const ui = {
                     </div>
                 </div>
 
+                ${karyaChaptersSection}
+
                 <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 mt-auto min-w-0">
                     <div class="flex items-center gap-3 shrink-0">
                         <button onclick="event.stopPropagation(); window.appState.requireAuth(() => window.appState.toggleLike('work', ${w.id}))"
@@ -2739,6 +2786,31 @@ const ui = {
                 </div>
             </div>
         `;
+    },
+
+    async quickAddChapterAndOpenEditor(workId) {
+        const rawW = appState.works.find(x => x.id === workId);
+        if (!rawW) return;
+        const w = normalizeWork(rawW);
+        const babCount = w.chapters.filter(c => c.type !== 'prolog').length;
+        const newCh = {
+            id: 'bab-' + Date.now(),
+            type: 'bab',
+            title: `Bab ${babCount + 1}`,
+            content: '',
+            outline: '',
+            wordCount: 0,
+            updatedAt: Date.now(),
+            history: []
+        };
+        w.allowEmptyChapters = false;
+        w.chapters.push(newCh);
+        const newIdx = w.chapters.length - 1;
+        await appState.saveWork(w);
+        this.renderWorks();
+        this.editorReturnSection = 'karya';
+        this.openEditorForWork(w.id, newIdx);
+        this.showToast(`${newCh.title} ditambahkan!`);
     },
 
     renderWorks() {
@@ -2933,7 +3005,7 @@ const ui = {
 
         // Struktur Prolog & Daftar Bab
         document.getElementById('btn-detail-add-chapter').classList.toggle('hidden', !isOwner);
-        document.getElementById('detail-chapters-list').innerHTML = w.chapters.map((ch, idx) => {
+        document.getElementById('detail-chapters-list').innerHTML = w.chapters.length > 0 ? w.chapters.map((ch, idx) => {
             const clickAction = canRead
                 ? `window.ui.openReader(${w.id}, ${idx})`
                 : `window.appState.requireAuth(() => window.ui.showRedeemModal(${w.id}, ${idx}))`;
@@ -2956,7 +3028,7 @@ const ui = {
                     </div>
                 </div>
             `;
-        }).join('');
+        }).join('') : `<div class="glass-subcard p-5 rounded-2xl text-center text-xs text-slate-400 italic">Belum ada Prolog atau Bab pada karya ini.</div>`;
 
         // Outline & Pendampingan Preview (Owner / Mentor / Dev)
         const outlineCard = document.getElementById('detail-outline-card');
@@ -3196,7 +3268,9 @@ const ui = {
         const w = normalizeWork(rawW);
 
         appState.activeStoryId = w.id;
-        appState.activeChapterIdx = Math.min(Math.max(0, chapterIdx), w.chapters.length - 1);
+        appState.activeChapterIdx = w.chapters.length > 0
+            ? Math.min(Math.max(0, chapterIdx), w.chapters.length - 1)
+            : -1;
 
         // Sinkronkan field metadata form agar saveWorkData tetap akurat
         document.getElementById('meta-judul').value = w.title;
@@ -3237,6 +3311,30 @@ const ui = {
         return w;
     },
 
+    syncEditorBackLabel() {
+        const labelEl = document.getElementById('editor-back-label');
+        if (!labelEl) return;
+        const map = {
+            karya: 'Karya Saya',
+            logbook: 'Logbook',
+            detail: 'Detail Karya'
+        };
+        labelEl.innerText = map[this.editorReturnSection] || 'Ruang Aksara';
+    },
+
+    syncEditorPaperThemeUI() {
+        const paper = document.getElementById('editor-paper');
+        const btn = document.getElementById('btn-editor-paper-theme');
+        if (paper) {
+            paper.classList.toggle('light-paper', !this.isEditorDarkPaper);
+        }
+        if (btn) {
+            btn.innerHTML = this.isEditorDarkPaper
+                ? '<i class="fa-solid fa-sun text-amber-300"></i> <span class="hidden md:inline">Terang</span>'
+                : '<i class="fa-solid fa-moon text-amber-300"></i> <span class="hidden md:inline">Gelap</span>';
+        }
+    },
+
     openEditor(fromMetaForm = false) {
         const w = this.ensureActiveWorkObject();
         if (fromMetaForm) {
@@ -3257,6 +3355,9 @@ const ui = {
         }
 
         document.getElementById('editor-judul-display').value = w.title;
+        this.syncEditorBackLabel();
+        this.syncEditorPaperThemeUI();
+        this.closeEditorSidebarMobile(true);
         document.getElementById('sec-editor').classList.remove('hidden');
         document.getElementById('sec-editor').classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -3293,20 +3394,20 @@ const ui = {
             });
 
             // Writer Mode Fullscreen Toggle di Quill Toolbar
-            const toolbar = document.querySelector('.ql-toolbar');
+            const toolbar = document.querySelector('#editor-paper .ql-toolbar');
             if (toolbar && !document.getElementById('writer-mode-toggle')) {
                 const separator = document.createElement('div');
-                separator.className = 'w-px h-5 bg-white/20 mx-1';
+                separator.className = 'w-px h-5 bg-slate-700/80 mx-1';
                 toolbar.appendChild(separator);
 
                 const toggleWrapper = document.createElement('div');
                 toggleWrapper.innerHTML = `
                     <div id="writer-mode-toggle" title="Writer Mode (Fokus Fullscreen)"
-                        class="flex items-center bg-emerald-500/20 p-1 rounded-full border border-emerald-400/35 relative w-20 h-7 cursor-pointer ml-1 transition-colors duration-300"
+                        class="flex items-center bg-emerald-500/20 p-1 rounded-full border border-emerald-400/35 relative w-16 h-6 cursor-pointer ml-auto transition-colors duration-300"
                         onclick="window.ui.toggleWriterMode()">
-                        <div id="writer-mode-slider" class="absolute top-1 left-1 w-[calc(50%-4px)] h-5 bg-white rounded-full shadow transition-transform duration-300"></div>
-                        <div class="w-1/2 h-full z-10 flex items-center justify-center text-[11px] text-emerald-600 transition-colors" id="icon-mode-normal"><i class="fa-solid fa-pen"></i></div>
-                        <div class="w-1/2 h-full z-10 flex items-center justify-center text-[11px] text-slate-400 transition-colors" id="icon-mode-fokus"><i class="fa-solid fa-fire"></i></div>
+                        <div id="writer-mode-slider" class="absolute top-0.5 left-0.5 w-[calc(50%-2px)] h-5 bg-white rounded-full shadow transition-transform duration-300"></div>
+                        <div class="w-1/2 h-full z-10 flex items-center justify-center text-[10px] text-emerald-600 transition-colors" id="icon-mode-normal"><i class="fa-solid fa-pen"></i></div>
+                        <div class="w-1/2 h-full z-10 flex items-center justify-center text-[10px] text-slate-400 transition-colors" id="icon-mode-fokus"><i class="fa-solid fa-fire"></i></div>
                     </div>
                 `;
                 toolbar.appendChild(toggleWrapper.firstElementChild);
@@ -3329,8 +3430,79 @@ const ui = {
         this.renderEditorChapterList();
     },
 
+    updateEditorMobileBar() {
+        const w = this.ensureActiveWorkObject();
+        const ch = (appState.activeChapterIdx >= 0 && appState.activeChapterIdx < w.chapters.length)
+            ? w.chapters[appState.activeChapterIdx]
+            : null;
+
+        const mobileLabel = document.getElementById('editor-mobile-chapter-label');
+        const mobileCount = document.getElementById('editor-mobile-chapter-count');
+        const footerName = document.getElementById('editor-footer-chapter-name');
+
+        if (mobileLabel) {
+            mobileLabel.innerText = ch ? `Daftar Bab (${ch.title})` : 'Daftar Bab (Kosong)';
+        }
+        if (mobileCount) {
+            mobileCount.innerText = String(w.chapters.length);
+        }
+        if (footerName) {
+            footerName.innerText = ch ? `${w.title} — ${ch.title}` : `${w.title} — Belum ada bab`;
+        }
+    },
+
+    updateEditorHistoryBadge() {
+        const badge = document.getElementById('editor-history-count');
+        if (!badge) return;
+        const w = this.ensureActiveWorkObject();
+        const ch = w.chapters[appState.activeChapterIdx];
+        const count = ch && Array.isArray(ch.history) ? ch.history.length : 0;
+        if (count > 0) {
+            badge.innerText = String(count);
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    },
+
     loadChapterIntoEditor(idx, applyPendingWordHtml = false) {
         const w = this.ensureActiveWorkObject();
+        const activeShell = document.getElementById('editor-active-chapter-shell');
+        const emptyState = document.getElementById('editor-empty-state');
+        const outlineInput = document.getElementById('editor-chapter-outline');
+        const titleInput = document.getElementById('editor-chapter-title');
+
+        if (!w.chapters || w.chapters.length === 0) {
+            appState.activeChapterIdx = -1;
+            if (activeShell) activeShell.classList.add('hidden');
+            if (emptyState) emptyState.classList.remove('hidden');
+            if (titleInput) titleInput.value = '';
+            if (outlineInput) {
+                outlineInput.value = '';
+                outlineInput.disabled = true;
+                outlineInput.placeholder = 'Tambahkan Prolog atau Bab untuk mengisi outline...';
+            }
+            if (this.quillInstance) {
+                this._suppressQuillChange = true;
+                this.quillInstance.setContents([]);
+                this._suppressQuillChange = false;
+            }
+            document.getElementById('editor-word-count').innerText = '0';
+            document.getElementById('editor-total-word-count').innerText = '0';
+            this.renderEditorChapterList();
+            this.updateEditorMobileBar();
+            this.updateEditorHistoryBadge();
+            this.updateEditorToc();
+            return;
+        }
+
+        if (activeShell) activeShell.classList.remove('hidden');
+        if (emptyState) emptyState.classList.add('hidden');
+        if (outlineInput) {
+            outlineInput.disabled = false;
+            outlineInput.placeholder = 'Catat poin adegan / kerangka untuk bab ini...';
+        }
+
         if (idx < 0 || idx >= w.chapters.length) idx = 0;
         appState.activeChapterIdx = idx;
         const ch = w.chapters[idx];
@@ -3345,24 +3517,31 @@ const ui = {
         }
 
         this._suppressQuillChange = true;
-        document.getElementById('editor-chapter-title').value = ch.title || '';
-        document.getElementById('editor-chapter-outline').value = ch.outline || '';
-        this.quillInstance.setContents([]);
-        if (finalHtml) {
-            this.quillInstance.clipboard.dangerouslyPasteHTML(finalHtml);
+        if (titleInput) titleInput.value = ch.title || '';
+        if (outlineInput) outlineInput.value = ch.outline || '';
+        if (this.quillInstance) {
+            this.quillInstance.setContents([]);
+            if (finalHtml) {
+                this.quillInstance.clipboard.dangerouslyPasteHTML(finalHtml);
+            }
         }
         this._suppressQuillChange = false;
 
         this.updateEditorWordCounters();
         this.renderEditorChapterList();
+        this.updateEditorMobileBar();
+        this.updateEditorHistoryBadge();
         this.updateEditorToc();
-        document.getElementById('editor-scroll-area').scrollTop = 0;
+        const scrollArea = document.getElementById('editor-scroll-area');
+        if (scrollArea) scrollArea.scrollTop = 0;
     },
 
     switchEditorChapter(idx) {
-        this.saveWorkData();
+        if (appState.activeChapterIdx >= 0) {
+            this.saveWorkData({ snapshotReason: 'Ganti Bab' });
+        }
         this.loadChapterIntoEditor(idx, false);
-        if (window.innerWidth < 768) this.toggleEditorToc();
+        if (window.innerWidth < 768) this.closeEditorSidebarMobile();
     },
 
     onEditorChapterTitleInput() {
@@ -3371,6 +3550,7 @@ const ui = {
         if (!ch) return;
         ch.title = document.getElementById('editor-chapter-title').value || (ch.type === 'prolog' ? 'Prolog' : `Bab ${appState.activeChapterIdx + 1}`);
         this.renderEditorChapterList();
+        this.updateEditorMobileBar();
         clearTimeout(this.saveTimeout);
         this.saveTimeout = setTimeout(() => this.silentSave(), 1000);
     },
@@ -3384,14 +3564,19 @@ const ui = {
         this.saveTimeout = setTimeout(() => this.silentSave(), 1000);
     },
 
-    addPrologChapter() {
-        this.saveWorkData();
+    async addPrologChapter() {
+        clearTimeout(this.saveTimeout);
+        if (appState.activeChapterIdx >= 0) {
+            this.saveWorkData({ skipSnapshot: true });
+        }
         const w = this.ensureActiveWorkObject();
         const existingIdx = w.chapters.findIndex(c => c.type === 'prolog');
         if (existingIdx > -1) {
             this.loadChapterIntoEditor(existingIdx, false);
+            if (window.innerWidth < 768) this.closeEditorSidebarMobile();
             return this.showToast('Prolog sudah tersedia — dialihkan ke Prolog.');
         }
+        w.allowEmptyChapters = false;
         w.chapters.unshift({
             id: 'prolog-' + Date.now(),
             type: 'prolog',
@@ -3399,15 +3584,21 @@ const ui = {
             content: '',
             outline: '',
             wordCount: 0,
-            updatedAt: Date.now()
+            updatedAt: Date.now(),
+            history: []
         });
+        await appState.saveWork(w);
+        this.renderWorks();
         this.loadChapterIntoEditor(0, false);
-        this.silentSave();
+        if (window.innerWidth < 768) this.closeEditorSidebarMobile();
         this.showToast('Prolog ditambahkan!');
     },
 
-    addNewChapter() {
-        this.saveWorkData();
+    async addNewChapter() {
+        clearTimeout(this.saveTimeout);
+        if (appState.activeChapterIdx >= 0) {
+            this.saveWorkData({ skipSnapshot: true });
+        }
         const w = this.ensureActiveWorkObject();
         const babCount = w.chapters.filter(c => c.type !== 'prolog').length;
         const newCh = {
@@ -3417,29 +3608,63 @@ const ui = {
             content: '',
             outline: '',
             wordCount: 0,
-            updatedAt: Date.now()
+            updatedAt: Date.now(),
+            history: []
         };
+        w.allowEmptyChapters = false;
         w.chapters.push(newCh);
-        this.loadChapterIntoEditor(w.chapters.length - 1, false);
-        this.silentSave();
+        const newIdx = w.chapters.length - 1;
+        await appState.saveWork(w);
+        this.renderWorks();
+        this.loadChapterIntoEditor(newIdx, false);
+        if (window.innerWidth < 768) this.closeEditorSidebarMobile();
         this.showToast(`${newCh.title} ditambahkan!`);
     },
 
-    deleteEditorChapter(idx, ev) {
+    async deleteEditorChapter(idx, ev) {
         if (ev) ev.stopPropagation();
-        const w = this.ensureActiveWorkObject();
-        if (w.chapters.length <= 1) {
-            return this.showToast('Novel minimal harus memiliki 1 bagian/bab.');
-        }
-        const target = w.chapters[idx];
-        if (!confirm(`Hapus "${target.title}"? Isi bab ini akan hilang.`)) return;
+        clearTimeout(this.saveTimeout);
 
-        this.saveWorkData();
-        w.chapters.splice(idx, 1);
-        const nextIdx = Math.min(idx, w.chapters.length - 1);
+        const previewWork = this.ensureActiveWorkObject();
+        if (idx < 0 || idx >= previewWork.chapters.length) return;
+        const target = previewWork.chapters[idx];
+        if (!target) return;
+
+        if (!confirm(`Hapus "${target.title}"? Isi bagian ini akan dihapus permanen.`)) return;
+
+        // Jika menghapus bab lain (bukan yang sedang aktif), simpan dulu perubahan bab aktif
+        // SEBELUM mengambil referensi terbaru dari appState.works agar tidak mengedit objek lama (stale).
+        if (idx !== appState.activeChapterIdx && appState.activeChapterIdx >= 0) {
+            this.saveWorkData({ skipSnapshot: true });
+        }
+
+        const w = this.ensureActiveWorkObject();
+        if (idx < 0 || idx >= w.chapters.length) return;
+        const [removed] = w.chapters.splice(idx, 1);
+
+        let nextIdx = -1;
+        if (w.chapters.length === 0) {
+            w.allowEmptyChapters = true;
+            nextIdx = -1;
+        } else {
+            w.allowEmptyChapters = false;
+            if (idx === appState.activeChapterIdx) {
+                nextIdx = Math.min(idx, w.chapters.length - 1);
+            } else if (idx < appState.activeChapterIdx) {
+                nextIdx = Math.max(0, appState.activeChapterIdx - 1);
+            } else {
+                nextIdx = Math.min(appState.activeChapterIdx, w.chapters.length - 1);
+            }
+        }
+
+        appState.activeChapterIdx = nextIdx;
+        await appState.saveWork(w);
+        this.renderWorks();
         this.loadChapterIntoEditor(nextIdx, false);
-        this.silentSave();
-        this.showToast(`"${target.title}" dihapus.`);
+
+        const indicator = document.getElementById('auto-save-indicator');
+        if (indicator) indicator.classList.remove('hidden');
+        this.showToast(`"${removed.title}" berhasil dihapus.`);
     },
 
     renderEditorChapterList() {
@@ -3454,29 +3679,43 @@ const ui = {
                 : '<i class="fa-solid fa-feather"></i> + Prolog';
         }
 
+        if (w.chapters.length === 0) {
+            list.innerHTML = `
+                <div class="text-center py-6 px-3 rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/40">
+                    <i class="fa-solid fa-folder-open text-slate-500 text-lg mb-2"></i>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">Belum ada Prolog atau Bab. Klik tombol <b class="text-sky-300">+ Prolog</b> atau <b class="text-amber-300">+ Bab Baru</b> di atas.</p>
+                </div>
+            `;
+            this.updateEditorMobileBar();
+            return;
+        }
+
+        let babCounter = 0;
         list.innerHTML = w.chapters.map((ch, idx) => {
             const active = idx === appState.activeChapterIdx;
             const isProlog = ch.type === 'prolog';
+            if (!isProlog) babCounter += 1;
+            const badgeText = isProlog ? 'P' : String(babCounter);
             return `
                 <div onclick="window.ui.switchEditorChapter(${idx})"
                     class="toc-item ${active ? 'active' : ''} group">
-                    <div class="flex items-center gap-2 min-w-0">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
                         <span class="w-5 h-5 rounded-md flex items-center justify-center text-[9px] font-bold shrink-0 ${isProlog ? 'bg-amber-400/20 text-amber-300' : 'bg-sky-500/20 text-sky-300'}">
-                            ${isProlog ? 'P' : (idx + (hasProlog ? 0 : 1))}
+                            ${badgeText}
                         </span>
-                        <div class="min-w-0">
+                        <div class="min-w-0 flex-1">
                             <div class="text-xs truncate ${active ? 'text-white font-bold' : 'text-slate-300'}">${escapeHtml(ch.title)}</div>
                             <div class="text-[9px] text-slate-400">${formatNumberId(ch.wordCount)} kata</div>
                         </div>
                     </div>
-                    ${w.chapters.length > 1 ? `
-                        <button onclick="window.ui.deleteEditorChapter(${idx}, event)" title="Hapus bagian"
-                            class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 px-1 text-[10px] transition">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>` : ''}
+                    <button type="button" onclick="window.ui.deleteEditorChapter(${idx}, event)" title="Hapus ${escapeHtml(ch.title)}"
+                        class="opacity-75 md:opacity-0 md:group-hover:opacity-100 hover:opacity-100 text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-500/15 text-[11px] shrink-0 transition">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
                 </div>
             `;
         }).join('');
+        this.updateEditorMobileBar();
     },
 
     switchEditorSidebarTab(tab) {
@@ -3495,8 +3734,10 @@ const ui = {
     updateEditorWordCounters() {
         if (!this.quillInstance) return;
         const w = this.ensureActiveWorkObject();
-        const ch = w.chapters[appState.activeChapterIdx];
-        const babWords = countWordsFromText(this.quillInstance.getText());
+        const ch = (appState.activeChapterIdx >= 0 && appState.activeChapterIdx < w.chapters.length)
+            ? w.chapters[appState.activeChapterIdx]
+            : null;
+        const babWords = ch ? countWordsFromText(this.quillInstance.getText()) : 0;
         if (ch) ch.wordCount = babWords;
 
         const totalWords = w.chapters.reduce((sum, item, idx) => sum + (idx === appState.activeChapterIdx ? babWords : (item.wordCount || 0)), 0);
@@ -3508,17 +3749,230 @@ const ui = {
 
     toggleEditorPaperTheme() {
         this.isEditorDarkPaper = !this.isEditorDarkPaper;
-        const paper = document.getElementById('editor-paper');
-        const btn = document.getElementById('btn-editor-paper-theme');
-        paper.classList.toggle('dark-paper', this.isEditorDarkPaper);
-        if (btn) {
-            btn.innerHTML = this.isEditorDarkPaper
-                ? '<i class="fa-solid fa-sun text-amber-300"></i> <span class="hidden md:inline">Terang</span>'
-                : '<i class="fa-solid fa-moon text-amber-300"></i> <span class="hidden md:inline">Gelap</span>';
+        this.syncEditorPaperThemeUI();
+    },
+
+    recordChapterSnapshot(ch, reason = 'Otomatis', force = false) {
+        if (!ch) return false;
+        if (!Array.isArray(ch.history)) ch.history = [];
+
+        const htmlContent = ch.content || '';
+        const plainText = htmlContent.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!force && !plainText && ch.history.length === 0) return false;
+
+        const latest = ch.history[0];
+        if (!force && latest && latest.content === htmlContent && latest.title === ch.title && latest.outline === (ch.outline || '')) {
+            return false;
         }
+
+        if (!force && reason === 'Otomatis' && latest) {
+            const elapsedMs = Date.now() - (Number(latest.savedAt) || 0);
+            const wordDiff = Math.abs((ch.wordCount || 0) - (latest.wordCount || 0));
+            if (elapsedMs < 60000 && wordDiff < 20) {
+                return false;
+            }
+        }
+
+        ch.history.unshift({
+            id: 'rev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            savedAt: Date.now(),
+            reason,
+            title: ch.title || 'Tanpa Judul',
+            outline: ch.outline || '',
+            content: htmlContent,
+            wordCount: typeof ch.wordCount === 'number' ? ch.wordCount : countWordsFromHtml(htmlContent)
+        });
+
+        if (ch.history.length > 15) {
+            ch.history = ch.history.slice(0, 15);
+        }
+        return true;
+    },
+
+    openChapterHistoryModal() {
+        const w = this.ensureActiveWorkObject();
+        const ch = w.chapters[appState.activeChapterIdx];
+        if (!ch) return this.showToast('Belum ada bab aktif untuk dilihat riwayatnya.');
+
+        // Simpan kondisi terakhir sebelum membuka panel riwayat
+        this.saveWorkData({ skipSnapshot: true });
+        this.hideChapterHistoryPreview();
+
+        const modal = document.getElementById('editor-history-modal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        this.renderChapterHistoryList();
+    },
+
+    closeChapterHistoryModal() {
+        const modal = document.getElementById('editor-history-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        this.hideChapterHistoryPreview();
+    },
+
+    renderChapterHistoryList() {
+        const listEl = document.getElementById('editor-history-list');
+        const subEl = document.getElementById('editor-history-subtitle');
+        if (!listEl) return;
+
+        const w = this.ensureActiveWorkObject();
+        const ch = w.chapters[appState.activeChapterIdx];
+        if (!ch) return;
+
+        const history = Array.isArray(ch.history) ? ch.history : [];
+        if (subEl) {
+            subEl.innerText = `${ch.title} • ${history.length} versi tersimpan`;
+        }
+        this.updateEditorHistoryBadge();
+
+        if (history.length === 0) {
+            listEl.innerHTML = `
+                <div class="text-center py-12 px-4 rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/40 space-y-2.5">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-400/10 border border-amber-400/25 text-amber-300 flex items-center justify-center mx-auto">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                    </div>
+                    <p class="text-xs font-bold text-slate-200">Belum ada riwayat revisi untuk bab ini</p>
+                    <p class="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
+                        Riwayat tercatat otomatis saat menulis/berganti bab, atau klik tombol <b class="text-amber-300">Simpan Versi</b> di atas kapan saja.
+                    </p>
+                </div>
+            `;
+            return;
+        }
+
+        listEl.innerHTML = history.map((rev, index) => {
+            const dt = new Date(rev.savedAt);
+            const dateStr = dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+            const timeStr = dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            const plainPreview = (rev.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+            const snippet = plainPreview ? plainPreview.slice(0, 140) + (plainPreview.length > 140 ? '…' : '') : '(Isi bab kosong)';
+            const badgeClass = rev.reason === 'Manual'
+                ? 'bg-amber-400/15 text-amber-200 border-amber-400/30'
+                : (rev.reason === 'Sebelum Pulihkan'
+                    ? 'bg-sky-500/15 text-sky-200 border-sky-400/30'
+                    : 'bg-slate-800 text-slate-300 border-slate-700');
+
+            return `
+                <div class="p-3.5 rounded-2xl bg-[#0f172a] border border-slate-800 hover:border-amber-400/35 transition space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-xs font-bold text-slate-100">${dateStr}, ${timeStr}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">${escapeHtml(rev.reason || 'Otomatis')}</span>
+                                ${index === 0 ? '<span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Terbaru</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-0.5 truncate">
+                                ${escapeHtml(rev.title || ch.title)} • <span class="text-amber-300 font-semibold">${formatNumberId(rev.wordCount || 0)} kata</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-300/90 leading-relaxed line-clamp-2 font-serif bg-[#0b1220] px-2.5 py-2 rounded-xl border border-slate-800/80">${escapeHtml(snippet)}</p>
+                    <div class="flex items-center justify-end gap-2 pt-0.5">
+                        <button type="button" onclick="window.ui.previewChapterHistory('${escapeHtml(rev.id)}')"
+                            class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-slate-700/80 text-[11px] font-bold transition">
+                            <i class="fa-regular fa-eye mr-1"></i>Lihat
+                        </button>
+                        <button type="button" onclick="window.ui.restoreChapterHistory('${escapeHtml(rev.id)}')"
+                            class="px-3 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/35 text-[11px] font-bold transition">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>Pulihkan
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    },
+
+    async saveManualChapterSnapshot() {
+        const w = this.ensureActiveWorkObject();
+        const ch = w.chapters[appState.activeChapterIdx];
+        if (!ch) return;
+
+        this.saveWorkData({ skipSnapshot: true });
+        const freshW = this.ensureActiveWorkObject();
+        const freshCh = freshW.chapters[appState.activeChapterIdx];
+        if (!freshCh) return;
+
+        this.recordChapterSnapshot(freshCh, 'Manual', true);
+        await appState.saveWork(freshW);
+        this.renderChapterHistoryList();
+        this.showToast('Versi revisi manual berhasil disimpan!');
+    },
+
+    previewChapterHistory(revId) {
+        const w = this.ensureActiveWorkObject();
+        const ch = w.chapters[appState.activeChapterIdx];
+        if (!ch || !Array.isArray(ch.history)) return;
+        const rev = ch.history.find(item => item.id === revId);
+        if (!rev) return;
+
+        const box = document.getElementById('editor-history-preview-box');
+        const meta = document.getElementById('editor-history-preview-meta');
+        const content = document.getElementById('editor-history-preview-content');
+        if (!box || !meta || !content) return;
+
+        const dt = new Date(rev.savedAt);
+        const timeLabel = `${dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}, ${dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+        const plainText = (rev.content || '')
+            .replace(/<\/(p|div|h1|h2|h3|li|blockquote)>/gi, '\n')
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<[^>]*>/g, '')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+
+        meta.innerText = `Pratinjau: ${rev.title || ch.title} (${timeLabel} • ${formatNumberId(rev.wordCount || 0)} kata)`;
+        content.innerText = plainText || '(Isi bab kosong pada versi ini)';
+        box.classList.remove('hidden');
+        box.classList.add('flex');
+    },
+
+    hideChapterHistoryPreview() {
+        const box = document.getElementById('editor-history-preview-box');
+        if (!box) return;
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+    },
+
+    async restoreChapterHistory(revId) {
+        const w = this.ensureActiveWorkObject();
+        const ch = w.chapters[appState.activeChapterIdx];
+        if (!ch || !Array.isArray(ch.history)) return;
+        const rev = ch.history.find(item => item.id === revId);
+        if (!rev) return;
+
+        if (!confirm('Pulihkan bab ke versi ini? Versi saat ini akan otomatis dicadangkan terlebih dahulu ke Riwayat.')) {
+            return;
+        }
+
+        // Cadangkan kondisi saat ini terlebih dahulu
+        this.saveWorkData({ skipSnapshot: true });
+        const freshW = this.ensureActiveWorkObject();
+        const freshCh = freshW.chapters[appState.activeChapterIdx];
+        if (!freshCh) return;
+        const freshRev = (freshCh.history || []).find(item => item.id === revId);
+        if (!freshRev) return;
+
+        this.recordChapterSnapshot(freshCh, 'Sebelum Pulihkan', false);
+
+        freshCh.title = freshRev.title || freshCh.title;
+        freshCh.outline = freshRev.outline || '';
+        freshCh.content = freshRev.content || '';
+        freshCh.wordCount = countWordsFromHtml(freshCh.content);
+        freshCh.updatedAt = Date.now();
+
+        await appState.saveWork(freshW);
+        this.loadChapterIntoEditor(appState.activeChapterIdx, false);
+        this.closeChapterHistoryModal();
+        this.showToast('Versi revisi bab berhasil dipulihkan!');
     },
 
     openEditorDocxModal() {
+        const w = this.ensureActiveWorkObject();
+        if (!w.chapters || w.chapters.length === 0) {
+            return this.showToast('Tambahkan Prolog atau Bab terlebih dahulu sebelum mengimpor .docx.');
+        }
         document.getElementById('editor-docx-file').value = '';
         const modal = document.getElementById('editor-docx-modal');
         modal.classList.remove('hidden');
@@ -3539,11 +3993,14 @@ const ui = {
         const r = new FileReader();
         r.onload = (e) => {
             mammoth.convertToHtml({ arrayBuffer: e.target.result }).then(res => {
+                // Simpan snapshot sebelum impor .docx menimpa/menambah teks
+                this.saveWorkData({ snapshotReason: 'Sebelum Impor .docx', forceSnapshot: true });
                 const currentHtml = this.quillInstance.root.innerHTML;
                 const finalHtml = mode === 'append' ? (currentHtml + '<p><br></p>' + res.value) : res.value;
                 this.quillInstance.clipboard.dangerouslyPasteHTML(finalHtml);
                 this.updateEditorWordCounters();
-                this.silentSave();
+                this.saveWorkData({ snapshotReason: 'Impor .docx', forceSnapshot: true });
+                this.updateEditorHistoryBadge();
                 this.closeEditorDocxModal();
                 this.showToast(`Dokumen Word berhasil diimpor (${mode === 'append' ? 'Append' : 'Replace'})!`);
             }).catch(() => this.showToast('Gagal membaca berkas .docx.'));
@@ -3559,10 +4016,13 @@ const ui = {
         const icFokus = document.getElementById('icon-mode-fokus');
         const editorPaper = document.getElementById('editor-paper');
         const header = document.querySelector('.editor-header-sticky');
+        const mobileBar = document.getElementById('editor-mobile-bar');
+        const footerBar = document.getElementById('ui-editor-footer');
         const container = document.getElementById('sec-editor');
         const sidebar = document.getElementById('editor-sidebar');
 
         if (this.isWriterMode) {
+            this.closeEditorSidebarMobile(true);
             if (toggle) {
                 toggle.classList.replace('bg-emerald-500/20', 'bg-rose-500/25');
                 toggle.classList.replace('border-emerald-400/35', 'border-rose-400/40');
@@ -3571,8 +4031,10 @@ const ui = {
             if (icNormal) icNormal.classList.replace('text-emerald-600', 'text-slate-400');
             if (icFokus) icFokus.classList.replace('text-slate-400', 'text-rose-500');
             if (header) header.classList.add('hidden');
+            if (mobileBar) mobileBar.classList.add('!hidden');
+            if (footerBar) footerBar.classList.add('!hidden');
             if (sidebar) sidebar.classList.add('!hidden');
-            if (editorPaper) editorPaper.classList.add('!mt-6');
+            if (editorPaper) editorPaper.classList.add('!mt-2');
 
             if (!document.fullscreenElement && container.requestFullscreen) {
                 container.requestFullscreen().catch(() => { });
@@ -3586,8 +4048,10 @@ const ui = {
             if (icNormal) icNormal.classList.replace('text-slate-400', 'text-emerald-600');
             if (icFokus) icFokus.classList.replace('text-rose-500', 'text-slate-400');
             if (header) header.classList.remove('hidden');
+            if (mobileBar) mobileBar.classList.remove('!hidden');
+            if (footerBar) footerBar.classList.remove('!hidden');
             if (sidebar) sidebar.classList.remove('!hidden');
-            if (editorPaper) editorPaper.classList.remove('!mt-6');
+            if (editorPaper) editorPaper.classList.remove('!mt-2');
 
             if (document.fullscreenElement && document.exitFullscreen) {
                 document.exitFullscreen().catch(() => { });
@@ -3597,14 +4061,17 @@ const ui = {
 
     silentSave() {
         if (!appState.activeStoryId || !this.quillInstance) return;
-        this.saveWorkData();
+        this.saveWorkData({ snapshotReason: 'Otomatis' });
+        this.updateEditorHistoryBadge();
         document.getElementById('auto-save-indicator').classList.remove('hidden');
     },
 
-    saveWorkData() {
+    saveWorkData(options = {}) {
         if (!this.quillInstance || !appState.activeStoryId) return;
         const w = this.ensureActiveWorkObject();
-        const ch = w.chapters[appState.activeChapterIdx];
+        const ch = (appState.activeChapterIdx >= 0 && appState.activeChapterIdx < w.chapters.length)
+            ? w.chapters[appState.activeChapterIdx]
+            : null;
 
         if (ch) {
             ch.title = document.getElementById('editor-chapter-title').value.trim() || ch.title;
@@ -3612,6 +4079,10 @@ const ui = {
             ch.content = this.quillInstance.root.innerHTML;
             ch.wordCount = countWordsFromText(this.quillInstance.getText());
             ch.updatedAt = Date.now();
+
+            if (!options.skipSnapshot) {
+                this.recordChapterSnapshot(ch, options.snapshotReason || 'Otomatis', Boolean(options.forceSnapshot));
+            }
         }
 
         const totalW = getWorkTotalWords(w);
@@ -3631,8 +4102,11 @@ const ui = {
     },
 
     closeEditor(navigateBack = true) {
+        clearTimeout(this.saveTimeout);
+        this.closeEditorSidebarMobile(true);
+        this.closeChapterHistoryModal();
         if (this.quillInstance && appState.activeStoryId) {
-            this.saveWorkData();
+            this.saveWorkData({ snapshotReason: 'Tutup Editor' });
         }
         document.getElementById('sec-editor').classList.add('hidden');
         document.getElementById('sec-editor').classList.remove('active');
@@ -3690,26 +4164,67 @@ const ui = {
         const el = headers[index];
         if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            if (window.innerWidth < 768) this.toggleEditorToc();
+            if (window.innerWidth < 768) this.closeEditorSidebarMobile();
+        }
+    },
+
+    openEditorSidebarMobile() {
+        const sb = document.getElementById('editor-sidebar');
+        const backdrop = document.getElementById('editor-sidebar-backdrop');
+        if (!sb) return;
+        this.isEditorMobileDrawerOpen = true;
+        sb.classList.remove('hidden', 'md:hidden');
+        sb.classList.add('flex');
+        if (backdrop) backdrop.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            sb.classList.remove('-translate-x-full');
+            sb.classList.add('translate-x-0');
+        });
+        this.renderEditorChapterList();
+        this.updateEditorToc();
+    },
+
+    closeEditorSidebarMobile(immediate = false) {
+        const sb = document.getElementById('editor-sidebar');
+        const backdrop = document.getElementById('editor-sidebar-backdrop');
+        this.isEditorMobileDrawerOpen = false;
+        if (backdrop) backdrop.classList.add('hidden');
+        if (!sb) return;
+        if (window.innerWidth < 768) {
+            sb.classList.add('-translate-x-full');
+            sb.classList.remove('translate-x-0');
+            const hideFn = () => {
+                if (!this.isEditorMobileDrawerOpen && window.innerWidth < 768) {
+                    sb.classList.add('hidden');
+                    sb.classList.remove('flex');
+                }
+            };
+            if (immediate) hideFn();
+            else setTimeout(hideFn, 220);
         }
     },
 
     toggleEditorToc() {
         const sb = document.getElementById('editor-sidebar');
-        if (sb.classList.contains('hidden') || sb.classList.contains('translate-x-[-100%]')) {
-            sb.classList.remove('hidden');
-            sb.classList.add('flex');
-            setTimeout(() => sb.classList.remove('translate-x-[-100%]'), 10);
+        if (!sb) return;
+        if (window.innerWidth < 768) {
+            if (this.isEditorMobileDrawerOpen || (!sb.classList.contains('hidden') && !sb.classList.contains('-translate-x-full'))) {
+                this.closeEditorSidebarMobile();
+            } else {
+                this.openEditorSidebarMobile();
+            }
+            return;
+        }
+        // Desktop toggle: sembunyikan/tampilkan sidebar kiri secara halus
+        const isHiddenDesktop = sb.classList.contains('md:hidden');
+        if (isHiddenDesktop) {
+            sb.classList.remove('md:hidden');
+            sb.classList.add('md:flex');
             this.renderEditorChapterList();
             this.updateEditorToc();
         } else {
-            sb.classList.add('translate-x-[-100%]');
-            setTimeout(() => {
-                if (window.innerWidth < 768) {
-                    sb.classList.add('hidden');
-                    sb.classList.remove('flex');
-                }
-            }, 250);
+            sb.classList.remove('md:flex');
+            sb.classList.add('md:hidden');
         }
     },
 
@@ -3721,6 +4236,9 @@ const ui = {
         const rawW = appState.works.find(x => x.id === workId);
         if (!rawW) return;
         const w = normalizeWork(rawW);
+        if (!w.chapters || w.chapters.length === 0) {
+            return this.showToast('Karya ini belum memiliki Prolog atau Bab untuk dibaca.');
+        }
 
         this.activeReadWorkId = w.id;
         this.activeReadChapterIdx = Math.min(Math.max(0, chapterIdx), w.chapters.length - 1);
@@ -4461,6 +4979,7 @@ const ui = {
         if (!rawW) return;
         const w = normalizeWork(rawW);
         const babCount = w.chapters.filter(c => c.type !== 'prolog').length;
+        w.allowEmptyChapters = false;
         w.chapters.push({
             id: 'bab-' + Date.now(),
             type: 'bab',
@@ -4468,9 +4987,11 @@ const ui = {
             content: '',
             outline: '',
             wordCount: 0,
-            updatedAt: Date.now()
+            updatedAt: Date.now(),
+            history: []
         });
         await appState.saveWork(w);
+        this.renderWorks();
         this.renderLogbookDashboard();
         this.showToast(`Bab ${babCount + 1} ditambahkan!`);
     },
@@ -4500,6 +5021,19 @@ const ui = {
         r.onload = (e) => {
             mammoth.convertToHtml({ arrayBuffer: e.target.result }).then(async res => {
                 const nw = normalizeWork(w);
+                if (nw.chapters.length === 0) {
+                    nw.allowEmptyChapters = false;
+                    nw.chapters.push({
+                        id: 'bab-' + Date.now(),
+                        type: 'bab',
+                        title: 'Bab 1',
+                        content: '',
+                        outline: '',
+                        wordCount: 0,
+                        updatedAt: Date.now(),
+                        history: []
+                    });
+                }
                 const lastIdx = nw.chapters.length - 1;
                 const targetCh = nw.chapters[lastIdx];
                 targetCh.content = mode === 'append' ? (targetCh.content + '<p><br></p>' + res.value) : res.value;

@@ -1083,51 +1083,84 @@
             </section>
 
             <!-- =============================================================== -->
-            <!-- SECTION 5: EDITOR MENULIS FULLSCREEN (PROLOG + BAB + A4 + ToC)  -->
+            <!-- SECTION 5: EDITOR MENULIS FULLSCREEN (PROLOG + BAB + DARK + ToC)-->
             <!-- =============================================================== -->
             <section id="sec-editor"
                 class="view-section a4-workspace !fixed inset-0 z-[70] overflow-hidden hidden flex-col">
+                <!-- Header Editor -->
                 <div class="editor-header-sticky">
-                    <div class="flex items-center gap-2 md:gap-3">
-                        <button onclick="window.ui.closeEditor()"
-                            class="bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 px-3 py-1.5 rounded-xl font-bold flex items-center gap-2 text-xs transition">
-                            <i class="fa-solid fa-chevron-left"></i> <span class="hidden sm:inline">Simpan &amp;
-                                Keluar</span>
+                    <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                        <button id="btn-editor-back" onclick="window.ui.closeEditor()"
+                            class="bg-white/5 hover:bg-white/10 border border-slate-700/80 text-slate-100 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 text-xs transition shrink-0"
+                            title="Simpan dan kembali">
+                            <i class="fa-solid fa-chevron-left text-amber-300 text-[10px]"></i>
+                            <span id="editor-back-label" class="truncate max-w-[110px] sm:max-w-none">Karya Saya</span>
                         </button>
                         <button onclick="window.ui.toggleEditorToc()"
-                            class="bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 px-3 py-1.5 rounded-xl font-bold flex items-center gap-2 text-xs transition">
-                            <i class="fa-solid fa-bars-staggered text-amber-300"></i> <span
-                                class="hidden sm:inline">Prolog &amp; Bab</span>
+                            class="hidden md:flex bg-white/5 hover:bg-white/10 text-slate-200 border border-slate-700/80 px-3 py-1.5 rounded-xl font-bold items-center gap-2 text-xs transition shrink-0"
+                            title="Buka/Tutup sidebar Prolog & Bab">
+                            <i class="fa-solid fa-bars-staggered text-amber-300"></i>
+                            <span>Prolog &amp; Bab</span>
                         </button>
                         <button onclick="window.ui.openEditorDocxModal()"
-                            class="bg-sky-500/12 hover:bg-sky-500/25 text-sky-200 border border-sky-400/25 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 text-xs transition"
+                            class="bg-sky-500/12 hover:bg-sky-500/25 text-sky-200 border border-sky-400/25 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 text-xs transition shrink-0"
                             title="Impor file MS Word (.docx)">
-                            <i class="fa-solid fa-file-word"></i> <span class="hidden md:inline">Impor .docx</span>
+                            <i class="fa-solid fa-file-word"></i>
+                            <span class="hidden md:inline">Impor .docx</span>
                         </button>
                         <span id="auto-save-indicator"
-                            class="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/25 px-2.5 py-1 rounded-full hidden">
-                            <i class="fa-solid fa-check"></i><span class="hidden md:inline ml-1">Tersimpan</span>
+                            class="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/25 px-2 sm:px-2.5 py-1 rounded-full hidden shrink-0">
+                            <i class="fa-solid fa-check"></i><span class="hidden sm:inline ml-1">Tersimpan</span>
                         </span>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                         <button onclick="window.ui.toggleEditorPaperTheme()" id="btn-editor-paper-theme"
-                            class="bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 px-3 py-1.5 rounded-xl font-bold text-xs transition flex items-center gap-1.5"
-                            title="Ubah warna kertas A4">
-                            <i class="fa-solid fa-moon text-amber-300"></i> <span class="hidden md:inline">Kertas</span>
+                            class="bg-white/5 hover:bg-white/10 border border-slate-700/80 text-slate-300 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold text-xs transition flex items-center gap-1.5"
+                            title="Ubah tema area menulis (Gelap / Terang)">
+                            <i class="fa-solid fa-sun text-amber-300"></i>
+                            <span class="hidden md:inline">Terang</span>
                         </button>
                         <button onclick="window.ui.closeEditor()"
-                            class="btn-edu-gold px-4 py-1.5 rounded-xl font-extrabold text-xs">
+                            class="btn-edu-gold px-3.5 sm:px-4 py-1.5 rounded-xl font-extrabold text-xs">
                             Selesai
                         </button>
                     </div>
                 </div>
 
-                <div class="flex flex-grow h-[calc(100vh-62px)] relative w-full overflow-hidden">
-                    <!-- Left Sidebar: Tabs for Prolog & Bab + Peta Dokumen (ToC) -->
-                    <div id="editor-sidebar"
-                        class="w-72 bg-[#0b1222]/96 backdrop-blur-2xl border-r border-white/10 flex-col hidden md:flex absolute md:relative h-full z-30 shadow-2xl md:shadow-none transition-transform translate-x-[-100%] md:translate-x-0">
-                        <div class="p-3 border-b border-white/10 flex items-center justify-between gap-2">
-                            <div class="flex bg-slate-900/90 p-1 rounded-xl border border-white/10 flex-grow">
+                <!-- Bar Navigasi Bab Khusus Mobile (< md) -->
+                <div id="editor-mobile-bar"
+                    class="md:hidden shrink-0 bg-[#0b1220] border-b border-slate-800/90 px-3 py-2 flex items-center justify-between gap-2 z-30">
+                    <button id="editor-mobile-chapter-btn" onclick="window.ui.openEditorSidebarMobile()"
+                        class="flex-1 min-w-0 bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 text-slate-100 px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition">
+                        <span class="flex items-center gap-2 min-w-0">
+                            <i class="fa-solid fa-list-ul text-amber-300 shrink-0"></i>
+                            <span id="editor-mobile-chapter-label" class="truncate">Daftar Bab (Bab 1)</span>
+                        </span>
+                        <span class="flex items-center gap-1.5 shrink-0 text-slate-400">
+                            <span id="editor-mobile-chapter-count"
+                                class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-400/15 text-amber-300">1</span>
+                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                        </span>
+                    </button>
+                    <button onclick="window.ui.addNewChapter()"
+                        class="shrink-0 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1 transition"
+                        title="Tambah Bab Baru">
+                        <i class="fa-solid fa-plus text-[10px]"></i> Bab
+                    </button>
+                </div>
+
+                <!-- Main Workspace Area (Sidebar + Editor Canvas) -->
+                <div class="flex flex-1 min-h-0 relative w-full overflow-hidden">
+                    <!-- Mobile Drawer Backdrop -->
+                    <div id="editor-sidebar-backdrop" onclick="window.ui.closeEditorSidebarMobile()"
+                        class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-40 hidden md:hidden"></div>
+
+                    <!-- Left Sidebar / Mobile Slide-Over Drawer (Flexbox Vertikal Penuh) -->
+                    <aside id="editor-sidebar"
+                        class="editor-sidebar-shell w-[86vw] max-w-[320px] md:w-72 md:max-w-none md:shrink-0 fixed md:relative inset-y-0 left-0 h-full z-50 md:z-20 hidden md:flex flex-col shadow-2xl md:shadow-none transition-transform duration-200 ease-out -translate-x-full md:translate-x-0">
+                        <!-- Sidebar Header: Tabs + Tombol Tutup Mobile -->
+                        <div class="p-3 border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
+                            <div class="flex bg-slate-900/95 p-1 rounded-xl border border-slate-800 flex-grow">
                                 <button id="editor-tab-btn-chapters"
                                     onclick="window.ui.switchEditorSidebarTab('chapters')"
                                     class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-amber-400/20 text-amber-300 transition">
@@ -1138,15 +1171,16 @@
                                     Peta ToC
                                 </button>
                             </div>
-                            <button onclick="window.ui.toggleEditorToc()"
-                                class="md:hidden text-slate-400 hover:text-rose-400 px-1">
-                                <i class="fa-solid fa-times"></i>
+                            <button onclick="window.ui.closeEditorSidebarMobile()"
+                                class="md:hidden w-8 h-8 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 flex items-center justify-center shrink-0 transition"
+                                title="Tutup daftar bab">
+                                <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
 
-                        <!-- TAB 1: PROLOG & BAB MANAGER -->
-                        <div id="editor-panel-chapters" class="flex-grow flex flex-col overflow-hidden">
-                            <div class="p-3 border-b border-white/10 flex gap-2">
+                        <!-- TAB 1: PROLOG & BAB MANAGER (Flex Vertikal: Tombol -> Scroll Daftar -> Outline Bawah) -->
+                        <div id="editor-panel-chapters" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+                            <div class="p-3 border-b border-slate-800/90 flex gap-2 shrink-0">
                                 <button id="btn-add-prolog" onclick="window.ui.addPrologChapter()"
                                     class="flex-1 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/25 py-2 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1">
                                     <i class="fa-solid fa-feather"></i> + Prolog
@@ -1156,11 +1190,13 @@
                                     <i class="fa-solid fa-plus"></i> + Bab Baru
                                 </button>
                             </div>
-                            <div id="editor-chapter-list" class="flex-grow overflow-y-auto p-3 space-y-1.5"></div>
 
-                            <!-- Inline Outline Reference for Active Chapter -->
-                            <div class="p-3 border-t border-white/10 bg-slate-950/60">
-                                <label
+                            <!-- Area Scroll Tengah Daftar Bab -->
+                            <div id="editor-chapter-list" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-1.5"></div>
+
+                            <!-- Area Bawah Statis: Outline Bab Ini (tidak tertimpa elemen lain) -->
+                            <div class="p-3 border-t border-slate-800/90 bg-[#090f1d] shrink-0">
+                                <label for="editor-chapter-outline"
                                     class="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5 mb-1.5">
                                     <i class="fa-solid fa-sitemap"></i> Outline Bab Ini
                                 </label>
@@ -1172,39 +1208,84 @@
                         </div>
 
                         <!-- TAB 2: PETA DOKUMEN (ToC Headings H1/H2) -->
-                        <div id="editor-panel-toc" class="hidden flex-grow overflow-y-auto p-3 space-y-1">
+                        <div id="editor-panel-toc" class="hidden flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
                             <div id="editor-toc-list"></div>
                         </div>
-                    </div>
+                    </aside>
 
-                    <!-- Center Scrollable A4 Paper -->
-                    <div class="flex-grow overflow-y-auto w-full relative pb-28 px-3 md:px-6" id="editor-scroll-area">
-                        <div class="a4-paper relative mt-6 md:mt-8" id="editor-paper">
-                            <div class="text-center mb-4 pb-4 border-b border-slate-300/40">
-                                <input type="text" id="editor-judul-display" readonly
-                                    class="w-full text-xs md:text-sm font-bold uppercase tracking-[0.2em] text-center border-none outline-none text-amber-600 bg-transparent mb-1.5"
-                                    value="Judul Cerita">
-                                <input type="text" id="editor-chapter-title"
-                                    oninput="window.ui.onEditorChapterTitleInput()" placeholder="Judul Prolog / Bab..."
-                                    class="w-full text-2xl md:text-3xl font-bold text-center border-none outline-none text-slate-800 bg-transparent tracking-tight font-serif">
+                    <!-- Center Scrollable Unified Dark Writing Canvas -->
+                    <div class="flex-1 min-w-0 min-h-0 overflow-y-auto w-full relative py-4 sm:py-6 px-3 sm:px-6 bg-[#0b101b]"
+                        id="editor-scroll-area">
+                        <div class="a4-paper relative" id="editor-paper">
+                            <!-- Active Chapter Editor Shell -->
+                            <div id="editor-active-chapter-shell">
+                                <div class="editor-paper-head px-4 sm:px-7 pt-5 pb-4 rounded-t-2xl">
+                                    <input type="text" id="editor-judul-display" readonly
+                                        class="w-full text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] border-none outline-none bg-transparent mb-2"
+                                        value="Judul Cerita">
+                                    <div class="flex items-center justify-between gap-2 sm:gap-3">
+                                        <input type="text" id="editor-chapter-title"
+                                            oninput="window.ui.onEditorChapterTitleInput()"
+                                            placeholder="Judul Prolog / Bab..."
+                                            class="flex-1 min-w-0 text-xl sm:text-2xl md:text-3xl font-bold border-none outline-none bg-transparent tracking-tight font-serif">
+                                        <button id="btn-editor-history" onclick="window.ui.openChapterHistoryModal()"
+                                            class="shrink-0 bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 hover:text-amber-300 border border-slate-700/80 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition"
+                                            title="Lihat riwayat revisi bab ini">
+                                            <i class="fa-solid fa-clock-rotate-left text-amber-300"></i>
+                                            <span>Riwayat</span>
+                                            <span id="editor-history-count"
+                                                class="hidden text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-400/15 text-amber-300">0</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="quill-container"></div>
                             </div>
-                            <div id="quill-container"></div>
+
+                            <!-- Empty State saat seluruh Prolog & Bab dihapus -->
+                            <div id="editor-empty-state" class="hidden py-20 px-6 text-center space-y-4">
+                                <div
+                                    class="w-14 h-14 rounded-2xl bg-amber-400/10 border border-amber-400/25 text-amber-300 flex items-center justify-center mx-auto text-xl">
+                                    <i class="fa-solid fa-book-open"></i>
+                                </div>
+                                <div class="space-y-1.5 max-w-md mx-auto">
+                                    <h3 class="text-base sm:text-lg font-extrabold text-slate-100">Belum Ada Bagian / Bab</h3>
+                                    <p class="text-xs text-slate-400 leading-relaxed">
+                                        Semua Prolog dan Bab pada karya ini telah dihapus. Tambahkan Prolog atau Bab baru
+                                        untuk mulai menulis kembali.
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                                    <button onclick="window.ui.addPrologChapter()"
+                                        class="bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+                                        <i class="fa-solid fa-feather"></i> + Tambah Prolog
+                                    </button>
+                                    <button onclick="window.ui.addNewChapter()"
+                                        class="btn-edu-gold px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+                                        <i class="fa-solid fa-plus"></i> + Tambah Bab Baru
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Floating Word Counter (Bab & Total Novel) -->
-                <div class="floating-word-count" id="ui-floating-word">
-                    <span class="flex items-center gap-1.5">
-                        <i class="fa-solid fa-pen-nib text-amber-400"></i>
-                        <span id="editor-word-count" class="text-white font-black">0</span>
-                        <span class="text-slate-400">kata bab ini</span>
-                    </span>
-                    <span class="w-px h-3.5 bg-white/15"></span>
-                    <span class="text-[11px] text-sky-300 font-bold">
-                        Total: <span id="editor-total-word-count">0</span>
-                    </span>
-                </div>
+                <!-- Footer Statis Editor (Indikator Jumlah Kata Bab & Total Novel) -->
+                <footer class="editor-footer-bar" id="ui-editor-footer">
+                    <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+                        <span class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-pen-nib text-amber-400"></i>
+                            <span id="editor-word-count" class="text-white font-black">0</span>
+                            <span class="text-slate-400 font-semibold">kata bab ini</span>
+                        </span>
+                        <span class="w-px h-3.5 bg-slate-700"></span>
+                        <span class="text-[11px] text-sky-300 font-bold">
+                            Total: <span id="editor-total-word-count">0</span> kata
+                        </span>
+                    </div>
+                    <div class="hidden sm:flex items-center gap-2 text-[11px] text-slate-400 font-medium truncate">
+                        <span id="editor-footer-chapter-name" class="truncate max-w-[220px]"></span>
+                    </div>
+                </footer>
             </section>
 
             <!-- =============================================================== -->
@@ -1571,6 +1652,52 @@
                 <button onclick="window.ui.processEditorDocxImport()"
                     class="w-full btn-edu-gold py-3 rounded-xl font-extrabold text-xs md:text-sm">Impor
                     Sekarang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL / DRAWER RIWAYAT REVISI BAB                                     -->
+    <!-- ===================================================================== -->
+    <div id="editor-history-modal"
+        onclick="if(event.target === this) window.ui.closeChapterHistoryModal()"
+        class="fixed inset-0 bg-[#050914]/82 backdrop-blur-md z-[120] hidden items-center justify-end p-0 sm:p-4">
+        <div
+            class="glass-panel-solid w-full sm:max-w-lg h-full sm:h-[88vh] sm:rounded-3xl flex flex-col overflow-hidden border border-slate-700/80 accent-top-amber">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-[#090d16]">
+                <div class="min-w-0">
+                    <h3 class="font-extrabold text-white text-base flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Riwayat Revisi Bab
+                    </h3>
+                    <p id="editor-history-subtitle" class="text-[11px] text-slate-400 truncate mt-0.5">Versi simpanan bab aktif</p>
+                </div>
+                <button onclick="window.ui.closeChapterHistoryModal()"
+                    class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center shrink-0 transition"
+                    title="Tutup Riwayat">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="px-5 py-3 border-b border-slate-800/80 bg-[#0b1220] flex items-center justify-between gap-2 shrink-0">
+                <span class="text-[11px] text-slate-400">Simpan cadangan sebelum melakukan perubahan besar.</span>
+                <button onclick="window.ui.saveManualChapterSnapshot()"
+                    class="shrink-0 bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/35 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-bookmark"></i> Simpan Versi
+                </button>
+            </div>
+
+            <div id="editor-history-list" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-2.5"></div>
+
+            <!-- Pratinjau isi revisi terpilih -->
+            <div id="editor-history-preview-box"
+                class="hidden border-t border-slate-800 bg-[#090d16] p-4 max-h-[42%] flex flex-col gap-2 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                    <div id="editor-history-preview-meta" class="text-[11px] font-bold text-amber-300 truncate">Pratinjau Revisi</div>
+                    <button onclick="window.ui.hideChapterHistoryPreview()"
+                        class="text-[11px] text-slate-400 hover:text-white font-semibold">Tutup Pratinjau</button>
+                </div>
+                <div id="editor-history-preview-content"
+                    class="flex-1 overflow-y-auto bg-[#0f172a] border border-slate-800 rounded-xl p-3 text-xs text-slate-200 leading-relaxed whitespace-pre-wrap font-serif"></div>
             </div>
         </div>
     </div>
